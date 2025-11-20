@@ -1,0 +1,97 @@
+import type { APIRoute } from "astro";
+import { getRedisClient } from "../../lib/redis";
+import type { Poll } from "../../store/pollStore";
+
+export const GET: APIRoute = async () => {
+	try {
+		const redis = getRedisClient();
+
+		// Get all poll keys using SCAN pattern
+		const keys: string[] = [];
+		let cursor = "0";
+
+		do {
+			const [newCursor, scanKeys] = await redis.scan(
+				cursor,
+				"MATCH",
+				"poll:*",
+				"COUNT",
+				100,
+			);
+			cursor = newCursor;
+			keys.push(...scanKeys);
+		} while (cursor !== "0");
+
+		// Filter out the update channel keys (poll:*:updates)
+		const pollKeys = keys.filter(
+			(key) => !key.includes(":updates") && !key.includes(":activity"),
+		);
+
+		// Fetch all polls
+		const polls: Poll[] = [];
+		for (const key of pollKeys) {
+			const pollData = await redis.get(key);
+			if (pollData) {
+				polls.push(JSON.parse(pollData));
+			}
+		}
+
+		// Sort by creation date (newest first)
+		polls.sort(
+			(a, b) =>
+				new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+		);
+
+		return new Response(JSON.stringify({ polls }), {
+			status: 200,
+			headers: { "Content-Type": "application/json" },
+		});
+	} catch (error) {
+		console.error("Error fetching polls:", error);
+		return new Response(JSON.stringify({ error: "Failed to fetch polls" }), {
+			status: 500,
+			headers: { "Content-Type": "application/json" },
+		});
+	}
+};
+
+export const POST: APIRoute = async ({ request }) => {
+	try {
+		const redis = getRedisClient();
+		const body = await request.json();
+
+		const { title, description, dateOptions, notificationEmails } = body;
+
+		if (!title || !dateOptions || dateOptions.length === 0) {
+			return new Response(
+				JSON.stringify({ error: "Title and date options are required" }),
+				{ status: 400, headers: { "Content-Type": "application/json" } },
+			);
+		}
+
+		const pollId = crypto.randomUUID();
+		const poll: Poll = {
+			id: pollId,
+			title,
+			description: description || "",
+			dateOptions,
+			participants: [],
+			createdAt: new Date().toISOString(),
+			notificationEmails: notificationEmails || undefined,
+		};
+
+		// Save poll to Redis with key pattern: poll:{id}
+		await redis.set(`poll:${pollId}`, JSON.stringify(poll));
+
+		return new Response(JSON.stringify({ id: pollId, poll }), {
+			status: 201,
+			headers: { "Content-Type": "application/json" },
+		});
+	} catch (error) {
+		console.error("Error creating poll:", error);
+		return new Response(JSON.stringify({ error: "Failed to create poll" }), {
+			status: 500,
+			headers: { "Content-Type": "application/json" },
+		});
+	}
+};

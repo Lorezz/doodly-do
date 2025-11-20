@@ -1,0 +1,36 @@
+version: "3.8"
+
+services:
+  doodle-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: doodle-poll-app
+    ports:
+      - "4321:4321"
+    environment:
+      - NODE_ENV=production
+      - HOST=0.0.0.0
+      - PORT=4321
+      - REDIS_URL=${REDIS_URL}
+      - RESEND_API_KEY=${RESEND_API_KEY}
+      - PUBLIC_URL=${PUBLIC_URL}
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://localhost:4321/', (res) => process.exit(res.statusCode === 200 ? 0 : 1))",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - doodle-network
+
+networks:
+  doodle-network:
+    driver: bridge

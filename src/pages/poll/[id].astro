@@ -1,0 +1,22 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import PollView from "../../components/PollView.tsx";
+
+// Export prerender = false to enable on-demand rendering for dynamic polls
+export const prerender = false;
+
+const { id } = Astro.params;
+
+// Alternatively, if you want static generation with fallback:
+// export async function getStaticPaths() {
+//   // Return empty array to generate no pages at build time
+//   // but allow dynamic generation with fallback
+//   return [];
+// }
+---
+
+<Layout>
+	<main class="container mx-auto py-8">
+		<PollView pollId={id!} client:load />
+	</main>
+</Layout>

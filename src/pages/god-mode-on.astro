@@ -1,0 +1,12 @@
+---
+import Layout from '../layouts/Layout.astro';
+import GodModeView from '../components/GodModeView';
+
+export const prerender = false;
+---
+
+<Layout title="God Mode - Doodle Polls">
+  <main>
+    <GodModeView client:load />
+  </main>
+</Layout>

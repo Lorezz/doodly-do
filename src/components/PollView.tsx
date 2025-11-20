@@ -1,0 +1,484 @@
+import React, { useState, useEffect } from 'react';
+import Cookies from 'js-cookie';
+import { usePollStore, type Poll } from '../store/pollStore';
+
+interface PollViewProps {
+  pollId: string;
+}
+
+export default function PollView({ pollId }: PollViewProps) {
+  const getPoll = usePollStore((state) => state.getPoll);
+  const addParticipant = usePollStore((state) => state.addParticipant);
+  const deleteParticipant = usePollStore((state) => state.deleteParticipant);
+  const loading = usePollStore((state) => state.loading);
+
+  const [poll, setPoll] = useState<Poll | null>(null);
+  const [participantName, setParticipantName] = useState('');
+  const [availability, setAvailability] = useState<Record<string, boolean>>({});
+  const [numPersons, setNumPersons] = useState(1);
+  const [note, setNote] = useState('');
+  const [email, setEmail] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [updateNotification, setUpdateNotification] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
+  const [guestId, setGuestId] = useState<string>('');
+
+  // Initialize or retrieve guest ID from cookie
+  useEffect(() => {
+    const cookieName = 'dodlydo-guest';
+    let existingGuestId = Cookies.get(cookieName);
+
+    if (!existingGuestId) {
+      existingGuestId = crypto.randomUUID();
+      Cookies.set(cookieName, existingGuestId, { expires: 365 }); // 1 year
+    }
+
+    setGuestId(existingGuestId);
+  }, []);
+
+  const showToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  useEffect(() => {
+    const fetchPoll = async () => {
+      setIsLoading(true);
+      try {
+        const fetchedPoll = await getPoll(pollId);
+        setPoll(fetchedPoll);
+
+        if (fetchedPoll) {
+          // Initialize availability state for all date options
+          const initialAvailability: Record<string, boolean> = {};
+          fetchedPoll.dateOptions.forEach((option) => {
+            initialAvailability[option.id] = false;
+          });
+          setAvailability(initialAvailability);
+        }
+      } catch (error) {
+        console.error('Error fetching poll:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchPoll();
+  }, [pollId, getPoll]);
+
+  // Set up SSE connection for real-time updates
+  useEffect(() => {
+    if (!pollId) return;
+
+    const eventSource = new EventSource(`/api/polls/${pollId}/events`);
+
+    eventSource.onopen = () => {
+      console.log('SSE connection established');
+    };
+
+    eventSource.onmessage = async (event) => {
+      try {
+        const data = JSON.parse(event.data);
+
+        if (data.type === 'connected') {
+          console.log('Connected to poll updates');
+          return;
+        }
+
+        if (data.type === 'participant_added') {
+          // Show notification
+          setUpdateNotification(`${data.participantName} just joined!`);
+
+          // Auto-hide notification after 3 seconds
+          setTimeout(() => setUpdateNotification(null), 3000);
+
+          // Refresh poll data with forceRefresh to bypass cache
+          const updatedPoll = await getPoll(pollId, true);
+          if (updatedPoll) {
+            setPoll(updatedPoll);
+          }
+        }
+
+        if (data.type === 'participant_deleted') {
+          // Show notification
+          setUpdateNotification(`${data.participantName} left the poll`);
+
+          // Auto-hide notification after 3 seconds
+          setTimeout(() => setUpdateNotification(null), 3000);
+
+          // Refresh poll data with forceRefresh to bypass cache
+          const updatedPoll = await getPoll(pollId, true);
+          if (updatedPoll) {
+            setPoll(updatedPoll);
+          }
+        }
+      } catch (error) {
+        console.error('Error parsing SSE message:', error);
+      }
+    };
+
+    eventSource.onerror = (error) => {
+      console.error('SSE error:', error);
+      eventSource.close();
+    };
+
+    // Cleanup on unmount
+    return () => {
+      eventSource.close();
+    };
+  }, [pollId, getPoll]);
+
+  const toggleAvailability = (dateOptionId: string) => {
+    setAvailability((prev) => ({
+      ...prev,
+      [dateOptionId]: !prev[dateOptionId],
+    }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!participantName.trim()) {
+      showToast('Please enter your name', 'error');
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      await addParticipant(pollId, {
+        name: participantName.trim(),
+        availability,
+        guestId,
+        numPersons: numPersons || 1,
+        note: note.trim() || undefined,
+        email: email.trim() || undefined,
+      });
+
+      // Refresh poll data with forceRefresh
+      const updatedPoll = await getPoll(pollId, true);
+      setPoll(updatedPoll);
+
+      // Reset form
+      setParticipantName('');
+      setNumPersons(1);
+      setNote('');
+      setEmail('');
+      if (updatedPoll) {
+        const resetAvailability: Record<string, boolean> = {};
+        updatedPoll.dateOptions.forEach((opt) => {
+          resetAvailability[opt.id] = false;
+        });
+        setAvailability(resetAvailability);
+      }
+
+      showToast('Your availability has been recorded!', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Failed to add participant', 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDelete = async (participantId: string) => {
+    try {
+      await deleteParticipant(pollId, participantId, guestId);
+
+      // Refresh poll data with forceRefresh
+      const updatedPoll = await getPoll(pollId, true);
+      setPoll(updatedPoll);
+
+      showToast('Your entry has been deleted', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Failed to delete entry', 'error');
+    }
+  };
+
+  const formatDate = (dateStr: string, time?: string) => {
+    const date = new Date(dateStr);
+    const formatted = date.toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    });
+    return time ? `${formatted} at ${time}` : formatted;
+  };
+
+  const getAvailabilityCount = (dateOptionId: string) => {
+    if (!poll) return 0;
+    return poll.participants.filter((p) => p.availability[dateOptionId]).length;
+  };
+
+  if (isLoading) {
+    return (
+      <div className="card w-full max-w-2xl mx-auto bg-base-100 shadow-xl mt-8">
+        <div className="card-body items-center text-center">
+          <span className="loading loading-spinner loading-lg"></span>
+          <p className="mt-4">Loading poll...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!poll) {
+    return (
+      <div className="card w-full max-w-2xl mx-auto bg-base-100 shadow-xl mt-8">
+        <div className="card-body items-center text-center">
+          <div className="alert alert-error">
+            <svg xmlns="http://www.w3.org/2000/svg" className="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
+              <title>Error</title>
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>Poll Not Found</span>
+          </div>
+          <h2 className="card-title mt-4">Poll Not Found</h2>
+          <p>The poll you're looking for doesn't exist.</p>
+          <a href="/" className="btn btn-primary mt-4">
+            Create a New Poll
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full max-w-6xl mx-auto space-y-6">
+      {/* Real-time Update Toast Notification */}
+      {updateNotification && (
+        <div className="toast toast-top toast-center z-50">
+          <div className="alert alert-info">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" className="stroke-current shrink-0 w-6 h-6">
+              <title>Info</title>
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>{updateNotification}</span>
+          </div>
+        </div>
+      )}
+
+      {/* General Toast Notification */}
+      {toast && (
+        <div className="toast toast-top toast-center z-50">
+          <div className={`alert ${toast.type === 'success' ? 'alert-success' : toast.type === 'error' ? 'alert-error' : 'alert-info'}`}>
+            <span>{toast.message}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Poll Header */}
+      <div className="card bg-base-100 shadow-xl">
+        <div className="card-body">
+          <h2 className="card-title text-3xl">{poll.title}</h2>
+          {poll.description && (
+            <p className="text-base-content/70">{poll.description}</p>
+          )}
+        </div>
+      </div>
+
+      {/* Availability Grid */}
+      <div className="card bg-base-100 shadow-xl overflow-x-auto">
+        <div className="card-body">
+          <h3 className="card-title text-xl mb-4">Availability</h3>
+          <div className="overflow-x-auto">
+            <table className="table table-zebra">
+              <thead>
+                <tr>
+                  <th className="text-left">Participant</th>
+                  {poll.dateOptions.map((option) => (
+                    <th key={option.id} className="text-center">
+                      <div className="flex flex-col gap-1">
+                        <div className="font-semibold">{formatDate(option.date, option.time)}</div>
+                        {option.location && (
+                          <div className="text-xs font-normal text-base-content/70">{option.location}</div>
+                        )}
+                        <div className="badge badge-sm badge-neutral">
+                          {getAvailabilityCount(option.id)} available
+                        </div>
+                      </div>
+                    </th>
+                  ))}
+                  <th className="text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {poll.participants.length === 0 ? (
+                  <tr>
+                    <td colSpan={poll.dateOptions.length + 2} className="text-center text-base-content/50 italic">
+                      No participants yet. Be the first to add your availability!
+                    </td>
+                  </tr>
+                ) : (
+                  poll.participants.map((participant) => (
+                    <tr key={participant.id}>
+                      <td>
+                        <div className="flex flex-col gap-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold">{participant.name}</span>
+                            {participant.numPersons && participant.numPersons > 1 && (
+                              <span className="badge badge-sm badge-primary">{participant.numPersons} people</span>
+                            )}
+                          </div>
+                          {participant.note && (
+                            <div className="text-xs text-base-content/70 italic">{participant.note}</div>
+                          )}
+                          {participant.email && (
+                            <div className="text-xs text-base-content/70">{participant.email}</div>
+                          )}
+                        </div>
+                      </td>
+                      {poll.dateOptions.map((option) => (
+                        <td key={option.id} className="text-center">
+                          {participant.availability[option.id] ? (
+                            <span className="text-success text-2xl">✓</span>
+                          ) : (
+                            <span className="text-error text-2xl">✗</span>
+                          )}
+                        </td>
+                      ))}
+                      <td className="text-center">
+                        {participant.guestId === guestId && (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(participant.id)}
+                            className="btn btn-error btn-sm"
+                            title="Delete your entry"
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <title>Delete</title>
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* Participation Form */}
+      <div className="card bg-base-100 shadow-xl">
+        <div className="card-body">
+          <h3 className="card-title text-xl mb-4">Add Your Availability</h3>
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div className="form-control">
+              <label className="label" htmlFor="participantName">
+                <span className="label-text font-semibold">Your Name *</span>
+              </label>
+              <input
+                type="text"
+                id="participantName"
+                value={participantName}
+                onChange={(e) => setParticipantName(e.target.value)}
+                placeholder="Enter your name"
+                className="input input-bordered w-full"
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="form-control">
+                <label className="label" htmlFor="numPersons">
+                  <span className="label-text font-semibold">Number of People</span>
+                </label>
+                <input
+                  type="number"
+                  id="numPersons"
+                  value={numPersons}
+                  onChange={(e) => setNumPersons(Number(e.target.value))}
+                  min="1"
+                  className="input input-bordered w-full"
+                />
+              </div>
+
+              <div className="form-control md:col-span-2">
+                <label className="label" htmlFor="email">
+                  <span className="label-text font-semibold">Email (optional)</span>
+                </label>
+                <input
+                  type="text"
+                  id="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="email1@example.com;email2@example.com"
+                  className="input input-bordered w-full"
+                />
+              </div>
+            </div>
+
+            <div className="form-control">
+              <label className="label" htmlFor="note">
+                <span className="label-text font-semibold">Note (optional)</span>
+              </label>
+              <textarea
+                id="note"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Add any additional notes..."
+                rows={2}
+                className="textarea textarea-bordered w-full"
+              />
+            </div>
+
+            <div className="form-control">
+              <div className="label">
+                <span className="label-text font-semibold">Select dates you're available:</span>
+              </div>
+              <div className="space-y-3">
+                {poll.dateOptions.map((option) => (
+                  <div key={option.id} className="form-control">
+                    <label className="label cursor-pointer justify-start gap-4 p-4 border border-base-300 rounded-lg hover:bg-base-200 transition-colors">
+                      <input
+                        type="checkbox"
+                        checked={availability[option.id] || false}
+                        onChange={() => toggleAvailability(option.id)}
+                        className="checkbox checkbox-primary"
+                      />
+                      <div className="flex flex-col">
+                        <span className="label-text text-base">{formatDate(option.date, option.time)}</span>
+                        {option.location && (
+                          <span className="label-text-alt text-base-content/70">{option.location}</span>
+                        )}
+                      </div>
+                    </label>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmitting || loading}
+              className="btn btn-success w-full"
+            >
+              {isSubmitting ? 'Submitting...' : 'Submit Availability'}
+            </button>
+          </form>
+        </div>
+      </div>
+
+      {/* Share Button */}
+      <div className="flex justify-center">
+        <button
+          type="button"
+          onClick={() => {
+            const url = window.location.href;
+            navigator.clipboard.writeText(url);
+            showToast('Poll URL copied to clipboard!', 'success');
+          }}
+          className="btn btn-outline"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <title>Share</title>
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+          </svg>
+          Share Poll
+        </button>
+      </div>
+    </div>
+  );
+}
