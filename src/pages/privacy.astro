@@ -5,7 +5,7 @@ import Layout from '../layouts/Layout.astro';
 export const prerender = false;
 
 // Keep this page in step with what the code stores, and for how long
-const contact = getSecret('CONTACT_EMAIL');
+const contact = getSecret('CONTACT_EMAIL') || 'lorezz.me@gmail.com';
 
 const kept = [
   { what: 'Polls, with their answers and emails', time: '30 days after the last proposed date' },
@@ -114,19 +114,8 @@ const kept = [
       <p>
         Doodly-Do is a personal project by Lorenzo Ponticelli, aka{' '}
         <a href="https://github.com/Lorezz" class="link text-primary-ink">lorezz</a>, who is
-        responsible for this data.{' '}
-        {contact ? (
-          <>
-            For any question or request, write to{' '}
-            <a href={`mailto:${contact}`} class="link text-primary-ink">{contact}</a>.
-          </>
-        ) : (
-          <>
-            For any question or request, open an issue{' '}
-            <a href="https://github.com/Lorezz/doodly-do/issues" class="link text-primary-ink">on GitHub</a>.
-            Issues are public: do not put personal details in them.
-          </>
-        )}
+        responsible for this data. For any question or request, write to{' '}
+        <a href={`mailto:${contact}`} class="link text-primary-ink">{contact}</a>.
       </p>
     </section>
   </main>

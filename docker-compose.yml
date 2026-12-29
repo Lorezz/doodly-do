@@ -19,7 +19,7 @@ services:
       - PUBLIC_URL=${PUBLIC_URL}
       - ADMIN_EMAIL=${ADMIN_EMAIL}
       - EMAIL_FROM=${EMAIL_FROM:-}
-      # Shown on the privacy page; without it, the page points to GitHub
+      # Replaces the address shown on the privacy page
       - CONTACT_EMAIL=${CONTACT_EMAIL:-}
       # Behind a reverse proxy: the header where it writes the client's address
       - CLIENT_IP_HEADER=${CLIENT_IP_HEADER:-}
