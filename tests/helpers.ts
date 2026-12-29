@@ -3,7 +3,7 @@ import { getRedisClient } from "../src/lib/redis";
 import { POST as createPollRoute } from "../src/pages/api/polls";
 import { POST as addRoute } from "../src/pages/api/polls/[id]/participants";
 import { DELETE as deleteRoute } from "../src/pages/api/polls/[id]/participants/[participantId]";
-import type { Participant } from "../src/store/pollStore";
+import type { Participant, Poll } from "../src/store/pollStore";
 
 const createdPolls: string[] = [];
 
@@ -27,6 +27,30 @@ export async function createPoll(notificationEmails?: string): Promise<string> {
 		notificationEmails,
 	});
 	const { id } = await response.json();
+	createdPolls.push(id);
+	return id;
+}
+
+// Stores a poll directly, to choose its creation date. Days are relative to today.
+export async function storePoll(
+	createdDaysAgo: number,
+	dates: (number | string)[],
+): Promise<string> {
+	const day = (offset: number) =>
+		new Date(Date.now() + offset * 24 * 60 * 60 * 1000).toISOString();
+	const id = crypto.randomUUID();
+	const poll: Poll = {
+		id,
+		title: "Stored poll",
+		dateOptions: dates.map((date, i) => ({
+			id: `d${i}`,
+			date: typeof date === "number" ? day(date).slice(0, 10) : date,
+		})),
+		participants: [],
+		createdAt: day(-createdDaysAgo),
+	};
+	await getRedisClient().set(`poll:${id}`, JSON.stringify(poll));
+	await getRedisClient().set(`poll:${id}:activity`, "1");
 	createdPolls.push(id);
 	return id;
 }

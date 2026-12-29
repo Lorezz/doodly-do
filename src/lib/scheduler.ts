@@ -5,13 +5,24 @@ import type { Poll } from "../store/pollStore";
 // import { config } from "dotenv";
 // config();
 
-// Cleanup polls older than 1 month
-async function cleanupOldPolls() {
+const RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+// A poll is over after its last proposed date, or after its creation if that is
+// later (dates in the past, or not readable)
+function pollEnd(poll: Poll): number {
+	const dates = poll.dateOptions
+		.map((option) => Date.parse(option.date))
+		.filter((time) => !Number.isNaN(time));
+	return Math.max(Date.parse(poll.createdAt), ...dates);
+}
+
+// Cleanup polls that ended more than 30 days ago
+export async function cleanupOldPolls() {
 	console.log("[Scheduler] Running poll cleanup task...");
 
 	try {
 		const redis = getRedisClient();
-		const oneMonthAgo = Date.now() - 30 * 24 * 60 * 60 * 1000; // 30 days in milliseconds
+		const oldestAllowed = Date.now() - RETENTION_MS;
 
 		// Get all poll keys using SCAN
 		const keys: string[] = [];
@@ -40,9 +51,8 @@ async function cleanupOldPolls() {
 			const pollData = await redis.get(key);
 			if (pollData) {
 				const poll: Poll = JSON.parse(pollData);
-				const createdAt = new Date(poll.createdAt).getTime();
 
-				if (createdAt < oneMonthAgo) {
+				if (pollEnd(poll) < oldestAllowed) {
 					// Delete poll and its activity tracking
 					await redis.del(key);
 					await redis.del(`${key}:activity`);
