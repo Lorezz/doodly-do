@@ -1,0 +1,121 @@
+---
+// The tool at a glance: who can come and when, with the best day circled
+const days = ['Fri', 'Sat', 'Sun'];
+const people = [
+  { name: 'Anna', free: [true, true, false] },
+  { name: 'Marco', free: [false, true, false] },
+  { name: 'Giulia', free: [false, true, true] },
+  { name: 'Luca', free: [true, true, false] },
+];
+const columnX = (i: number) => 190 + i * 92;
+const rowY = (i: number) => 112 + i * 52;
+// Small differences, so that marks look drawn one by one
+const tilt = (row: number, column: number) => ((row * 7 + column * 11) % 5) * 5 - 10;
+---
+
+<svg
+  viewBox="0 0 440 372"
+  role="img"
+  aria-label="A handwritten table of four friends and three days. Everyone is free on Saturday, which is circled in red."
+  class="sketch w-full h-auto"
+>
+  <rect x="1" y="1" width="438" height="318" rx="14" class="sheet"></rect>
+  {days.map((day, i) => (
+    <text x={columnX(i)} y="62" text-anchor="middle" class="day">{day}</text>
+  ))}
+  {people.map(({ name, free }, row) => (
+    <>
+      <path d={`M28 ${rowY(row) - 30}H412`} class="line" />
+      <text x="34" y={rowY(row) + 7} class="name">{name}</text>
+      {free.map((yes, column) => (
+        <g transform={`translate(${columnX(column)} ${rowY(row)}) rotate(${tilt(row, column)})`}>
+          <path
+            pathLength="1"
+            d={yes ? 'M-11 1c3 2 5 6 7 9C0 1 5-7 13-13' : 'M-8-8C-3-3 3 3 8 9M8-9C3-3-3 3-9 8'}
+            class:list={['mark', yes ? 'yes' : 'no']}
+            style={`--delay:${300 + (row * 3 + column) * 70}ms`}
+          />
+        </g>
+      ))}
+    </>
+  ))}
+  <path
+    pathLength="1"
+    class="mark circle"
+    style="--delay:1250ms"
+    d="M296 30C262 16 232 48 230 120c-2 78 2 178 48 184 48 5 56-70 55-146-1-70-12-138-60-134-14 1-25 9-32 22"
+  ></path>
+  <text x="282" y="356" text-anchor="middle" class="verdict">Saturday it is!</text>
+</svg>
+
+<style>
+  .sheet {
+    fill: var(--color-base-100);
+    stroke: var(--line);
+    stroke-width: 2;
+  }
+  .line {
+    stroke: var(--line);
+    stroke-width: 1.5;
+  }
+  text {
+    font-family: var(--font-hand);
+    fill: var(--color-base-content);
+  }
+  .day {
+    font-size: 28px;
+  }
+  .name {
+    font-size: 27px;
+  }
+  .verdict {
+    font-size: 32px;
+    fill: var(--color-secondary);
+  }
+  .mark {
+    fill: none;
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .yes {
+    stroke: var(--color-primary);
+  }
+  .no {
+    stroke: var(--color-base-content);
+    opacity: 0.35;
+    stroke-width: 3;
+  }
+  .circle {
+    stroke: var(--color-secondary);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .mark {
+      stroke-dasharray: 1 1;
+      animation: draw 260ms var(--delay) ease-out backwards;
+    }
+    .circle {
+      animation-duration: 900ms;
+      animation-timing-function: ease-in-out;
+    }
+    .verdict {
+      animation: appear 300ms 2100ms ease-out backwards;
+    }
+  }
+  @keyframes draw {
+    /* The round cap of an undrawn line would show as a dot */
+    from {
+      stroke-dashoffset: 1;
+      stroke-opacity: 0;
+    }
+    1% {
+      stroke-opacity: 1;
+    }
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+</style>

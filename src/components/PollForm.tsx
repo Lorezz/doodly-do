@@ -126,7 +126,7 @@ export default function PollForm({ initial, submitLabel, onSubmit, onCancel }: P
           className="input input-bordered w-full"
         />
         <div className="label">
-          <span className="label-text-alt">Separate multiple emails with semicolons (;). Each one gets a link to confirm it.</span>
+          <span className="label-text-alt whitespace-normal">Separate multiple emails with semicolons (;). Each one gets a link to confirm it.</span>
         </div>
       </div>
 

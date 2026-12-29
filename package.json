@@ -4,6 +4,9 @@
   "dependencies": {
     "@astrojs/node": "^11.2.3",
     "@astrojs/react": "^7.1.11",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
+    "@fontsource-variable/gabarito": "^6.0.0",
+    "@fontsource/gochi-hand": "^6.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

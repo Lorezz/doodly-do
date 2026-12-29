@@ -6,6 +6,9 @@
       "dependencies": {
         "@astrojs/node": "^11.2.3",
         "@astrojs/react": "^7.1.11",
+        "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
+        "@fontsource-variable/gabarito": "^6.0.0",
+        "@fontsource/gochi-hand": "^6.0.0",
         "@tailwindcss/vite": "^4.3.5",
         "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
@@ -110,6 +113,12 @@
     "@emnapi/runtime": ["@emnapi/runtime@1.11.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA=="],
 
     "@emnapi/wasi-threads": ["@emnapi/wasi-threads@2.2.0", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw=="],
+
+    "@fontsource-variable/atkinson-hyperlegible-next": ["@fontsource-variable/atkinson-hyperlegible-next@6.0.0", "", {}, "sha512-M9xWukv2Kd9AdsxTAsU7DlKJxhOz2qFlGgrinkBxEWAD/IO0YUWUo3rHmQfWO+YWwPiNgd3YN9NsVs6/+NvN4w=="],
+
+    "@fontsource-variable/gabarito": ["@fontsource-variable/gabarito@6.0.0", "", {}, "sha512-IN/BAAkPkBMyVUvlE+abc/rVHFctQQgOViJtjvDubX369nPmrybDFkXvW9r64W+aVgm+E8Xwr6l3HLo9U6+auA=="],
+
+    "@fontsource/gochi-hand": ["@fontsource/gochi-hand@6.0.0", "", {}, "sha512-djuXvNdjd4oGtrzz7lEWLciWpMmULS4K1yTkZUcU4YISfMraTaGgp/YwxZWWDt0VIAHM/PoPeY43sTI3NirzDw=="],
 
     "@img/colour": ["@img/colour@1.1.0", "", {}, "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ=="],
 

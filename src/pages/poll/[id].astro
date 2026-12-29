@@ -15,7 +15,7 @@ const { id } = Astro.params;
 // }
 ---
 
-<Layout>
+<Layout title="Poll">
 	<main class="container mx-auto py-8">
 		<PollView pollId={id!} client:load />
 	</main>

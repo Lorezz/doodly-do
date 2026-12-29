@@ -1,20 +1,47 @@
 ---
-import '../styles/global.css'
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  // For pages that lay out their own sections edge to edge
+  fullWidth?: boolean;
+}
+
+const { title, fullWidth = false } = Astro.props;
+const isHome = Astro.url.pathname === '/';
 ---
 
 <!doctype html>
 <html lang="en">
-	<head>
-		<meta charset="UTF-8" />
-		<meta name="viewport" content="width=device-width" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Doodle Poll - Schedule Events Together</title>
-	</head>
-	<body >
-		<div class="p-6">
-			<slot />
-		</div>
-	</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta
+      name="description"
+      content="Suggest a few dates, share the link and see who is free. No sign-up needed."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="generator" content={Astro.generator} />
+    <title>{title ? `${title} | Doodly-Do` : 'Doodly-Do: find a day that works for everyone'}</title>
+  </head>
+  <body class="bg-base-200 min-h-dvh">
+    <header class="bg-base-100 border-b border-base-300">
+      <nav class="mx-auto max-w-6xl flex items-center justify-between gap-4 px-6 py-3" aria-label="Main">
+        <a href="/" class="flex items-center gap-2.5 font-display text-2xl font-bold tracking-tight">
+          <img src="/favicon.svg" alt="" width="36" height="36" />
+          Doodly-Do
+        </a>
+        {!isHome && <a href="/#create" class="btn btn-primary btn-sm">New poll</a>}
+      </nav>
+    </header>
+    {fullWidth ? <slot /> : <div class="p-6"><slot /></div>}
+  </body>
 </html>
 
+<style is:global>
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+</style>

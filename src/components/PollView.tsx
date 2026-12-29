@@ -342,7 +342,7 @@ export default function PollView({ pollId }: PollViewProps) {
                         {option.location && (
                           <div className="text-xs font-normal text-base-content/70">{option.location}</div>
                         )}
-                        <div className="badge badge-sm badge-neutral">
+                        <div className="badge badge-sm badge-neutral self-center">
                           {getAvailabilityCount(option.id)} available
                         </div>
                       </div>
@@ -479,7 +479,7 @@ export default function PollView({ pollId }: PollViewProps) {
                   className="input input-bordered w-full"
                 />
                 <div className="label">
-                  <span className="label-text-alt">We send you a link to confirm it, then only write if the poll changes or is cancelled</span>
+                  <span className="label-text-alt whitespace-normal">We send you a link to confirm it, then only write if the poll changes or is cancelled</span>
                 </div>
               </div>
             </div>
@@ -510,7 +510,7 @@ export default function PollView({ pollId }: PollViewProps) {
                         type="checkbox"
                         checked={availability[option.id] || false}
                         onChange={() => toggleAvailability(option.id)}
-                        className="checkbox checkbox-primary"
+                        className="checkbox checkbox-primary rounded-md"
                       />
                       <div className="flex flex-col">
                         <span className="label-text text-base">{formatDate(option.date, option.time)}</span>

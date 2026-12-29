@@ -1,11 +1,57 @@
 ---
-import Layout from "../layouts/Layout.astro";
-import PollCreator from "../components/PollCreator.tsx";
+import HeroSketch from '../components/HeroSketch.astro';
+import PollCreator from '../components/PollCreator.tsx';
+import Layout from '../layouts/Layout.astro';
+
+const steps = [
+  { title: 'Suggest some dates', text: 'Add the days you have in mind, with a time and a place if you like.' },
+  { title: 'Share the link', text: 'Send it to the group. They answer from the page, without an account.' },
+  { title: 'Pick the day', text: 'Answers show up as they come in, with a count for each date.' },
+];
 ---
 
-<Layout>
-  <main class='container mx-auto py-8'>
-    <h1 class='text-4xl font-bold text-center mb-8'>Doodle Poll</h1>
-    <PollCreator client:load />
+<Layout fullWidth>
+  <main>
+    <section class="bg-base-100 squared-paper border-b border-base-300">
+      <div class="mx-auto max-w-6xl px-6 py-12 lg:py-20 grid gap-12 lg:grid-cols-2 items-center">
+        <div>
+          <h1 class="text-5xl sm:text-6xl font-extrabold leading-none tracking-tight">
+            Find the day that works for <span class="text-primary">everyone</span>
+          </h1>
+          <p class="mt-6 text-lg max-w-md">
+            Dinners, trips, meetings: suggest a few dates, share the link and see who is free. No
+            sign-up, for you or your friends.
+          </p>
+          <a href="#create" class="btn btn-primary btn-lg mt-8">Create a poll</a>
+        </div>
+        <div class="max-w-md w-full mx-auto lg:rotate-2">
+          <HeroSketch />
+        </div>
+      </div>
+    </section>
+
+    <section
+      class="mx-auto max-w-6xl px-6 py-12 lg:py-16 grid grid-cols-1 gap-10 lg:grid-cols-[1fr_2fr] items-start"
+    >
+      <div>
+        <h2 class="text-3xl font-bold">How it works</h2>
+        <ol class="mt-6 space-y-6">
+          {steps.map(({ title, text }, i) => (
+            <li class="flex gap-4">
+              <span class="font-hand text-4xl leading-none text-secondary w-6 shrink-0" aria-hidden="true">
+                {i + 1}
+              </span>
+              <div>
+                <h3 class="text-xl font-semibold">{title}</h3>
+                <p class="mt-1 text-base-content/80">{text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div id="create" class="scroll-mt-6">
+        <PollCreator client:load />
+      </div>
+    </section>
   </main>
 </Layout>
