@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { skipNotice } from '../../../../../lib/notices';
 import {
   answersFor,
   changePoll,
@@ -30,6 +31,7 @@ export const PATCH: APIRoute = async ({ params, request, cookies }) => {
       Object.assign(participant, entry, {
         availability: answersFor(poll.dateOptions, entry.availability),
       });
+      skipNotice(poll, participant.id);
     });
 
     await publishUpdate(poll.id, 'participant_updated', entry.name);

@@ -1,5 +1,6 @@
 import type { AstroCookies } from "astro";
 import type { Participant, Poll } from "../store/pollStore";
+import type { PendingNotice } from "./notices";
 import { cookieOptions, hash, isAdmin, newToken } from "./auth";
 
 // Recognizes the browser that created a poll or an entry, without accounts.
@@ -19,6 +20,7 @@ export interface StoredParticipant
 export interface StoredPoll extends Omit<Poll, "participants" | "canManage"> {
 	participants: StoredParticipant[];
 	ownerHash?: string; // Missing in polls created before owners existed
+	pendingNotice?: PendingNotice;
 }
 
 // Returns the visitor's hash, giving them a cookie if they have none

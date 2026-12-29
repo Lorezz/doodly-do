@@ -446,6 +446,9 @@ export default function PollView({ pollId }: PollViewProps) {
                   placeholder="email1@example.com;email2@example.com"
                   className="input input-bordered w-full"
                 />
+                <div className="label">
+                  <span className="label-text-alt">We only write to you if the poll changes</span>
+                </div>
               </div>
             </div>
 

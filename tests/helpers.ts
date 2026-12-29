@@ -79,10 +79,11 @@ export async function addParticipant(
 	pollId: string,
 	name: string,
 	browser?: Browser,
+	email = `${name}@example.test`,
 ): Promise<Participant> {
 	const response = await call(addRoute, { id: pollId }, {
 		name,
-		email: `${name}@example.test`,
+		email,
 		availability: { d1: true },
 	}, browser);
 	return (await response.json()).participant;

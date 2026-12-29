@@ -20,7 +20,8 @@ they are free, and the best option is there for all to see. No sign-up needed.
 ## Good to know
 
 - **Email updates.** Leave one or more addresses when you create the poll to hear about
-  new activity, at most once an hour.
+  new activity, at most once an hour. Leave yours when you vote to hear if the poll
+  changes.
 - **Changing your mind.** You can edit or delete your own entry at any time. If you
   created the poll, you can also edit it, delete it, or remove any entry. When a date
   changes, the answers it had are cleared, so nobody is signed up for a day they did not

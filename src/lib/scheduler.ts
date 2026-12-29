@@ -1,6 +1,7 @@
 import cron from "node-cron";
 import { getRedisClient } from "./redis";
 import sendMail from "./email";
+import { escapeHtml, parseEmails, sendChangeNotice } from "./notices";
 import type { StoredPoll } from "./visitor";
 // import { config } from "dotenv";
 // config();
@@ -16,6 +17,30 @@ function pollEnd(poll: StoredPoll): number {
 	return Math.max(Date.parse(poll.createdAt), ...dates);
 }
 
+// Finds all polls using SCAN
+async function listPollKeys(): Promise<string[]> {
+	const redis = getRedisClient();
+	const keys: string[] = [];
+	let cursor = "0";
+
+	do {
+		const [newCursor, scanKeys] = await redis.scan(
+			cursor,
+			"MATCH",
+			"poll:*",
+			"COUNT",
+			100,
+		);
+		cursor = newCursor;
+		keys.push(...scanKeys);
+	} while (cursor !== "0");
+
+	// Filter out the update channel keys
+	return keys.filter(
+		(key) => !key.includes(":updates") && !key.includes(":activity"),
+	);
+}
+
 // Cleanup polls that ended more than 30 days ago
 export async function cleanupOldPolls() {
 	console.log("[Scheduler] Running poll cleanup task...");
@@ -24,27 +49,7 @@ export async function cleanupOldPolls() {
 		const redis = getRedisClient();
 		const oldestAllowed = Date.now() - RETENTION_MS;
 
-		// Get all poll keys using SCAN
-		const keys: string[] = [];
-		let cursor = "0";
-
-		do {
-			const [newCursor, scanKeys] = await redis.scan(
-				cursor,
-				"MATCH",
-				"poll:*",
-				"COUNT",
-				100,
-			);
-			cursor = newCursor;
-			keys.push(...scanKeys);
-		} while (cursor !== "0");
-
-		// Filter out the update channel keys
-		const pollKeys = keys.filter(
-			(key) => !key.includes(":updates") && !key.includes(":activity"),
-		);
-
+		const pollKeys = await listPollKeys();
 		let deletedCount = 0;
 
 		for (const key of pollKeys) {
@@ -79,27 +84,7 @@ export async function sendActivityNotifications() {
 
 	try {
 		const redis = getRedisClient();
-		// Get all poll keys
-		const keys: string[] = [];
-		let cursor = "0";
-
-		do {
-			const [newCursor, scanKeys] = await redis.scan(
-				cursor,
-				"MATCH",
-				"poll:*",
-				"COUNT",
-				100,
-			);
-			cursor = newCursor;
-			keys.push(...scanKeys);
-		} while (cursor !== "0");
-
-		// Filter out the update channel keys
-		const pollKeys = keys.filter(
-			(key) => !key.includes(":updates") && !key.includes(":activity"),
-		);
-
+		const pollKeys = await listPollKeys();
 		for (const key of pollKeys) {
 			const pollData = await redis.get(key);
 			if (!pollData) continue;
@@ -107,7 +92,8 @@ export async function sendActivityNotifications() {
 			const poll: StoredPoll = JSON.parse(pollData);
 
 			// Skip if no notification emails
-			if (!poll.notificationEmails) continue;
+			const emails = parseEmails(poll.notificationEmails);
+			if (emails.length === 0) continue;
 
 			// Take the pending activity: anything newer sets the key again
 			const activityKey = `${key}:activity`;
@@ -115,17 +101,13 @@ export async function sendActivityNotifications() {
 
 			if (lastActivity) {
 				// Send notification email
-				const emails = poll.notificationEmails
-					.split(";")
-					.map((e) => e.trim())
-					.filter((e) => e);
 				const pollUrl = `${process.env.PUBLIC_URL || "http://localhost:4321"}/poll/${poll.id}`;
 
 				try {
 					await sendMail(
 						emails,
 						`Activity detected on poll: ${poll.title}`,
-						`<p>There has been new activity on your poll "<strong>${poll.title}</strong>".</p>
+						`<p>There has been new activity on your poll "<strong>${escapeHtml(poll.title)}</strong>".</p>
              <p>You can check the new status at: <a href="${pollUrl}">${pollUrl}</a></p>
              <p>Current participants: ${poll.participants.length}</p>`,
 					);
@@ -150,6 +132,26 @@ export async function sendActivityNotifications() {
 	}
 }
 
+// Tell participants who left an email that the owner changed their poll
+export async function sendChangeNotices() {
+	try {
+		for (const key of await listPollKeys()) {
+			const pollData = await getRedisClient().get(key);
+			if (!pollData || !JSON.parse(pollData).pendingNotice) continue;
+
+			const id = key.slice("poll:".length);
+			try {
+				await sendChangeNotice(id);
+			} catch (error) {
+				console.error(`[Scheduler] Change notice for poll ${id} failed:`, error);
+			}
+		}
+		console.log("[Scheduler] Change notices complete.");
+	} catch (error) {
+		console.error("[Scheduler] Error sending change notices:", error);
+	}
+}
+
 // Initialize all scheduled tasks
 export function initScheduler() {
 	console.log("[Scheduler] Initializing scheduled tasks...");
@@ -162,11 +164,12 @@ export function initScheduler() {
 	// Check for activity and send notifications every hour (0 * * * *)
 	cron.schedule("0 * * * *", () => {
 		sendActivityNotifications();
+		sendChangeNotices();
 	});
 
 	console.log("[Scheduler] Scheduled tasks initialized:");
 	console.log("  - Poll cleanup: Daily at midnight");
-	console.log("  - Activity notifications: Every hour");
+	console.log("  - Activity notifications and change notices: Every hour");
 }
 
 // Helper function to track activity (call this when participants are added/deleted)

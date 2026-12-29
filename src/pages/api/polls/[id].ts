@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { unauthorized } from '../../../lib/auth';
+import { editWithNotice } from '../../../lib/notices';
 import {
   applyPollDetails,
   changePoll,
@@ -58,7 +59,7 @@ export const PATCH: APIRoute = async ({ params, request, cookies }) => {
       if (!(await canManage(cookies, poll))) {
         throw new Refused(403, 'Only the owner can edit this poll');
       }
-      applyPollDetails(poll, details);
+      editWithNotice(poll, () => applyPollDetails(poll, details));
     });
 
     await publishUpdate(poll.id, 'poll_updated');
