@@ -12,10 +12,11 @@ they are free, and the best option is there for all to see. No sign-up needed.
    in mind, each with an optional time and place.
 2. **Share the link.** Copy it and send it to the group. Anyone with the link can take
    part.
-3. **Everyone votes.** People enter their name and tick the dates that suit them. They
-   can also say how many are coming, or leave a note.
-4. **Pick the date.** A table shows who is available and when, with a count for each
-   date. It updates live as people answer.
+3. **Everyone votes.** People enter their name and tick the dates that suit them. If
+   they already have an idea, they can say how many they will be. They can also leave a
+   note.
+4. **Pick the date.** A table shows who is available and when, with a headcount for
+   each date. It updates live as people answer.
 
 ## Good to know
 

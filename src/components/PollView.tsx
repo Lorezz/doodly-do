@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { peopleAvailable } from '../lib/attendance';
 import { isActive } from '../lib/subscribers';
 import { usePollStore, type Participant, type Poll } from '../store/pollStore';
 import PollForm from './PollForm';
@@ -226,10 +227,61 @@ export default function PollView({ pollId }: PollViewProps) {
     return time ? `${formatted} at ${time}` : formatted;
   };
 
-  const getAvailabilityCount = (dateOptionId: string) => {
-    if (!poll) return 0;
-    return poll.participants.filter((p) => p.availability[dateOptionId]).length;
-  };
+  const getAvailabilityCount = (dateOptionId: string) =>
+    poll ? peopleAvailable(poll, dateOptionId) : 0;
+
+  // Shared by the table and by the phone layout
+  const renderWho = (participant: Participant) => (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-2">
+        <span className="font-semibold">{participant.name}</span>
+        {participant.numPersons && participant.numPersons > 1 && (
+          <span className="badge badge-sm badge-primary">{participant.numPersons} people</span>
+        )}
+      </div>
+      {participant.note && (
+        <div className="text-xs text-base-content/70 italic">{participant.note}</div>
+      )}
+      {participant.email && (
+        <div className="text-xs text-base-content/70">
+          {participant.email}
+        </div>
+      )}
+      {participant.emailPending && (
+        <div className="text-xs text-base-content/70">
+          Email added when you open the link we sent you
+        </div>
+      )}
+    </div>
+  );
+
+  const renderActions = (participant: Participant) => (
+    <>
+      {participant.isMine && (
+        <button
+          type="button"
+          onClick={() => handleEdit(participant)}
+          className="btn btn-outline btn-sm mr-2"
+          title="Edit your entry"
+        >
+          Edit
+        </button>
+      )}
+      {(participant.isMine || poll?.canManage) && (
+        <button
+          type="button"
+          onClick={() => handleDelete(participant)}
+          className="btn btn-error btn-sm"
+          title="Delete entry"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <title>Delete</title>
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+        </button>
+      )}
+    </>
+  );
 
   if (isLoading) {
     return (
@@ -330,7 +382,65 @@ export default function PollView({ pollId }: PollViewProps) {
       <div className="card bg-base-100 shadow-xl overflow-x-auto">
         <div className="card-body">
           <h3 className="card-title text-xl mb-4">Availability</h3>
-          <div className="overflow-x-auto">
+          {/* Phones: one block per date, since a table would only show one at a time */}
+          <div className="md:hidden">
+            <ul className="space-y-3">
+              {poll.dateOptions.map((option) => {
+                const answers = [
+                  { mark: '✓', label: 'Available', style: 'text-success', value: true },
+                  { mark: '✗', label: 'Not available', style: 'text-error', value: false },
+                  { mark: '?', label: 'Not answered yet', style: 'text-base-content/70', value: undefined },
+                ].map((answer) => ({
+                  ...answer,
+                  people: poll.participants.filter((p) => p.availability[option.id] === answer.value),
+                }));
+                return (
+                  <li key={option.id} className="rounded-lg border border-(--line) p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h4 className="font-semibold">{formatDate(option.date, option.time)}</h4>
+                        {option.location && (
+                          <p className="text-sm text-base-content/70">{option.location}</p>
+                        )}
+                      </div>
+                      <span className="badge badge-neutral shrink-0">
+                        {getAvailabilityCount(option.id)} available
+                      </span>
+                    </div>
+                    {answers
+                      .filter(({ people }) => people.length > 0)
+                      .map(({ mark, label, style, people }) => (
+                        <p key={label} className="mt-2 flex gap-2 wrap-anywhere">
+                          <span className={`${style} font-bold w-4 shrink-0`} aria-hidden="true">{mark}</span>
+                          <span className="sr-only">{label}:</span>
+                          <span>{people
+                            .map((p) => ((p.numPersons ?? 1) > 1 ? `${p.name} (${p.numPersons})` : p.name))
+                            .join(', ')}</span>
+                        </p>
+                      ))}
+                  </li>
+                );
+              })}
+            </ul>
+
+            <h4 className="font-display text-lg font-semibold mt-6">Who answered</h4>
+            {poll.participants.length === 0 ? (
+              <p className="mt-2 text-base-content/70">
+                No participants yet. Be the first to add your availability!
+              </p>
+            ) : (
+              <ul className="mt-2 divide-y divide-(--line)">
+                {poll.participants.map((participant) => (
+                  <li key={participant.id} className="flex items-center justify-between gap-3 py-3">
+                    <div className="min-w-0 wrap-anywhere">{renderWho(participant)}</div>
+                    <div className="shrink-0">{renderActions(participant)}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="table table-zebra">
               <thead>
                 <tr>
@@ -362,27 +472,7 @@ export default function PollView({ pollId }: PollViewProps) {
                   poll.participants.map((participant) => (
                     <tr key={participant.id}>
                       <td>
-                        <div className="flex flex-col gap-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold">{participant.name}</span>
-                            {participant.numPersons && participant.numPersons > 1 && (
-                              <span className="badge badge-sm badge-primary">{participant.numPersons} people</span>
-                            )}
-                          </div>
-                          {participant.note && (
-                            <div className="text-xs text-base-content/70 italic">{participant.note}</div>
-                          )}
-                          {participant.email && (
-                            <div className="text-xs text-base-content/70">
-                              {participant.email}
-                            </div>
-                          )}
-                          {participant.emailPending && (
-                            <div className="text-xs text-base-content/70">
-                              Email added when you open the link we sent you
-                            </div>
-                          )}
-                        </div>
+                        {renderWho(participant)}
                       </td>
                       {poll.dateOptions.map((option) => (
                         <td key={option.id} className="text-center">
@@ -396,29 +486,7 @@ export default function PollView({ pollId }: PollViewProps) {
                         </td>
                       ))}
                       <td className="text-center">
-                        {participant.isMine && (
-                          <button
-                            type="button"
-                            onClick={() => handleEdit(participant)}
-                            className="btn btn-outline btn-sm mr-2"
-                            title="Edit your entry"
-                          >
-                            Edit
-                          </button>
-                        )}
-                        {(participant.isMine || poll.canManage) && (
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(participant)}
-                            className="btn btn-error btn-sm"
-                            title="Delete entry"
-                          >
-                            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <title>Delete</title>
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
-                          </button>
-                        )}
+                        {renderActions(participant)}
                       </td>
                     </tr>
                   ))
@@ -454,16 +522,21 @@ export default function PollView({ pollId }: PollViewProps) {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="form-control">
                 <label className="label" htmlFor="numPersons">
-                  <span className="label-text font-semibold">Number of People</span>
+                  <span className="label-text font-semibold">Number of People (optional)</span>
                 </label>
                 <input
                   type="number"
                   id="numPersons"
-                  value={numPersons}
+                  value={numPersons || ''}
                   onChange={(e) => setNumPersons(Number(e.target.value))}
                   min="1"
                   className="input input-bordered w-full"
                 />
+                <div className="label">
+                  <span className="label-text-alt whitespace-normal">
+                    You included. A rough idea is fine: it adds up to a headcount for each date
+                  </span>
+                </div>
               </div>
 
               <div className="form-control md:col-span-2">
