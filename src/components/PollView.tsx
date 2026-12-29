@@ -379,8 +379,8 @@ export default function PollView({ pollId }: PollViewProps) {
             <ul className="space-y-3">
               {poll.dateOptions.map((option) => {
                 const answers = [
-                  { mark: '✓', label: 'Available', style: 'text-success', value: true },
-                  { mark: '✗', label: 'Not available', style: 'text-error', value: false },
+                  { mark: '✓', label: 'Available', style: 'text-success-ink', value: true },
+                  { mark: '✗', label: 'Not available', style: 'text-error-ink', value: false },
                   { mark: '?', label: 'Not answered yet', style: 'text-base-content/70', value: undefined },
                 ].map((answer) => ({
                   ...answer,
@@ -471,9 +471,9 @@ export default function PollView({ pollId }: PollViewProps) {
                           {participant.availability[option.id] === undefined ? (
                             <span className="text-base-content/50 text-2xl" title="Not answered yet">?</span>
                           ) : participant.availability[option.id] ? (
-                            <span className="text-success text-2xl">✓</span>
+                            <span className="text-success-ink text-2xl">✓</span>
                           ) : (
-                            <span className="text-error text-2xl">✗</span>
+                            <span className="text-error-ink text-2xl">✗</span>
                           )}
                         </td>
                       ))}

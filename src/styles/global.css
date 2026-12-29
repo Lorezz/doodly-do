@@ -4,7 +4,7 @@
 @import "@fontsource/gochi-hand";
 
 @plugin "daisyui" {
-  themes: dim --default;
+  themes: bumblebee --default, dim --prefersdark;
 }
 
 /* Lines of the paper and of the sketch */
@@ -12,7 +12,13 @@
   --line: color-mix(in oklab, var(--color-base-content) 16%, transparent);
 }
 
+/* The colors of the light theme are made for backgrounds: as text or thin lines
+   on white they are too pale, so there they get a darker ink */
 @theme {
+  --color-primary-ink: light-dark(oklch(50% 0.11 75), var(--color-primary));
+  --color-secondary-ink: light-dark(oklch(53% 0.17 42), var(--color-secondary));
+  --color-success-ink: light-dark(oklch(50% 0.12 160), var(--color-success));
+  --color-error-ink: light-dark(oklch(51% 0.19 25), var(--color-error));
   --font-sans: "Atkinson Hyperlegible Next Variable", ui-sans-serif, sans-serif;
   --font-display: "Gabarito Variable", ui-sans-serif, sans-serif;
   --font-hand: "Gochi Hand", cursive;
@@ -25,6 +31,25 @@
     font-family: var(--font-display);
     text-wrap: balance;
   }
+}
+
+/* Colored text on the dark theme, a highlighter on the light one */
+@utility highlight {
+  color: light-dark(var(--color-base-content), var(--color-primary));
+  background-image: linear-gradient(
+    transparent 58%,
+    light-dark(var(--color-primary), transparent) 58% 92%,
+    transparent 92%
+  );
+}
+
+/* These buttons are filled in the other states, with a text color of their own */
+.btn-outline.btn-error:not(:hover, :active, :focus-visible) {
+  color: var(--color-error-ink);
+}
+
+.checkbox-primary:not(:checked) {
+  border-color: var(--color-primary-ink);
 }
 
 @utility squared-paper {

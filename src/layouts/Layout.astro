@@ -1,4 +1,5 @@
 ---
+import Logo from '../components/Logo.astro';
 import '../styles/global.css';
 
 interface Props {
@@ -22,21 +23,67 @@ const isHome = Astro.url.pathname === '/';
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="generator" content={Astro.generator} />
+    {/* Before the page is drawn, so that it does not flash in the other theme */}
+    <script is:inline>
+      try {
+        const theme = localStorage.getItem('theme');
+        if (theme) document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
     <title>{title ? `${title} | Doodly-Do` : 'Doodly-Do: find a day that works for everyone'}</title>
   </head>
   <body class="bg-base-200 min-h-dvh">
     <header class="bg-base-100 border-b border-base-300">
       <nav class="mx-auto max-w-6xl flex items-center justify-between gap-4 px-6 py-3" aria-label="Main">
         <a href="/" class="flex items-center gap-2.5 font-display text-2xl font-bold tracking-tight">
-          <img src="/favicon.svg" alt="" width="36" height="36" />
+          <Logo />
           Doodly-Do
         </a>
-        {!isHome && <a href="/#create" class="btn btn-primary btn-sm">New poll</a>}
+        <div class="flex items-center gap-2">
+          {!isHome && <a href="/#create" class="btn btn-primary btn-sm">New poll</a>}
+          <button id="theme-toggle" type="button" hidden class="btn btn-ghost btn-square">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"></circle>
+              <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"></path>
+            </svg>
+          </button>
+        </div>
       </nav>
     </header>
     {fullWidth ? <slot /> : <div class="p-6"><slot /></div>}
   </body>
 </html>
+
+<script>
+  // The page follows the device until a theme is chosen here
+  const LIGHT = 'bumblebee';
+  const DARK = 'dim';
+  const button = document.getElementById('theme-toggle');
+  const deviceIsDark = matchMedia('(prefers-color-scheme: dark)');
+  const isDark = () => {
+    const chosen = document.documentElement.dataset.theme;
+    return chosen ? chosen === DARK : deviceIsDark.matches;
+  };
+  const describe = () => {
+    const label = `Switch to the ${isDark() ? 'light' : 'dark'} theme`;
+    button?.setAttribute('aria-label', label);
+    button?.setAttribute('title', label);
+  };
+
+  button?.addEventListener('click', () => {
+    const theme = isDark() ? LIGHT : DARK;
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('theme', theme);
+    } catch {
+      // Storage may be blocked: the choice lasts until the next page
+    }
+    describe();
+  });
+  deviceIsDark.addEventListener('change', describe);
+  describe();
+  button?.removeAttribute('hidden');
+</script>
 
 <style is:global>
   @media (prefers-reduced-motion: no-preference) {

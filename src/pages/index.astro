@@ -40,7 +40,7 @@ const notifications = [
       <div class="mx-auto max-w-6xl px-6 py-12 lg:py-20 grid gap-12 lg:grid-cols-2 items-center">
         <div>
           <h1 class="text-5xl sm:text-6xl font-extrabold leading-none tracking-tight">
-            Find the day that works for <span class="text-primary">everyone</span>
+            Find the day that works for <span class="highlight">everyone</span>
           </h1>
           <p class="mt-6 text-lg max-w-md">
             Dinners, trips, meetings: suggest a few dates, share the link and see who is free. No
@@ -65,7 +65,7 @@ const notifications = [
         <ol class="mt-6 space-y-6">
           {steps.map(({ title, text }, i) => (
             <li class="flex gap-4">
-              <span class="font-hand text-4xl leading-none text-secondary w-6 shrink-0" aria-hidden="true">
+              <span class="font-hand text-4xl leading-none text-secondary-ink w-6 shrink-0" aria-hidden="true">
                 {i + 1}
               </span>
               <div>
@@ -110,9 +110,9 @@ const notifications = [
               <li>Date added: Sun, Jun 13, 2027 at 10:00</li>
             </ul>
             <p class="mt-3 font-semibold">Some dates still need your answer.</p>
-            <p class="mt-3 text-primary underline">Open the poll</p>
+            <p class="mt-3 text-primary-ink underline">Open the poll</p>
           </div>
-          <figcaption class="mt-3 text-center font-hand text-2xl text-secondary">
+          <figcaption class="mt-3 text-center font-hand text-2xl text-secondary-ink">
             Good to know before packing!
           </figcaption>
         </figure>

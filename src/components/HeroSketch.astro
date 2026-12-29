@@ -20,6 +20,7 @@ const tilt = (row: number, column: number) => ((row * 7 + column * 11) % 5) * 5 
   class="sketch w-full h-auto"
 >
   <rect x="1" y="1" width="438" height="318" rx="14" class="sheet"></rect>
+  <rect x="236" y="34" width="92" height="266" rx="40" class="marker"></rect>
   {days.map((day, i) => (
     <text x={columnX(i)} y="62" text-anchor="middle" class="day">{day}</text>
   ))}
@@ -54,6 +55,10 @@ const tilt = (row: number, column: number) => ((row * 7 + column * 11) % 5) * 5 
     stroke: var(--line);
     stroke-width: 2;
   }
+  /* The best day is also highlighted, on the light theme only */
+  .marker {
+    fill: light-dark(color-mix(in oklab, var(--color-primary) 45%, transparent), transparent);
+  }
   .line {
     stroke: var(--line);
     stroke-width: 1.5;
@@ -70,7 +75,7 @@ const tilt = (row: number, column: number) => ((row * 7 + column * 11) % 5) * 5 
   }
   .verdict {
     font-size: 32px;
-    fill: var(--color-secondary);
+    fill: var(--color-secondary-ink);
   }
   .mark {
     fill: none;
@@ -79,7 +84,7 @@ const tilt = (row: number, column: number) => ((row * 7 + column * 11) % 5) * 5 
     stroke-linejoin: round;
   }
   .yes {
-    stroke: var(--color-primary);
+    stroke: light-dark(var(--color-success-ink), var(--color-primary));
   }
   .no {
     stroke: var(--color-base-content);
@@ -87,7 +92,7 @@ const tilt = (row: number, column: number) => ((row * 7 + column * 11) % 5) * 5 
     stroke-width: 3;
   }
   .circle {
-    stroke: var(--color-secondary);
+    stroke: var(--color-secondary-ink);
   }
 
   @media (prefers-reduced-motion: no-preference) {

@@ -174,7 +174,7 @@ export default function GodModeView() {
 										<h3 className="text-lg font-semibold wrap-anywhere">
 											<a
 												href={`/poll/${poll.id}`}
-												className="link link-primary"
+												className="link text-primary-ink"
 											>
 												{poll.title}
 											</a>
