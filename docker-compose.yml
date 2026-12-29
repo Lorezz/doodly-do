@@ -12,7 +12,8 @@ services:
       - NODE_ENV=production
       - HOST=0.0.0.0
       - PORT=4321
-      - REDIS_URL=${REDIS_URL}
+      # DOCKER_REDIS_URL is only set locally, to reach the redis service below
+      - REDIS_URL=${DOCKER_REDIS_URL:-${REDIS_URL}}
       - RESEND_API_KEY=${RESEND_API_KEY}
       - PUBLIC_URL=${PUBLIC_URL}
       - ADMIN_EMAIL=${ADMIN_EMAIL}
@@ -32,6 +33,29 @@ services:
       start_period: 40s
     networks:
       - doodle-network
+
+  # Local development only: `docker compose up` starts it when .env has
+  # COMPOSE_PROFILES=local, which must not be set in production.
+  redis:
+    image: redis:8-alpine
+    container_name: doodle-poll-redis
+    profiles: ["local"]
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    networks:
+      - doodle-network
+
+volumes:
+  redis-data:
 
 networks:
   doodle-network:
