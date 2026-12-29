@@ -1,5 +1,14 @@
 import type { APIRoute } from 'astro';
 import { unauthorized } from '../../../lib/auth';
+import {
+  applyPollDetails,
+  changePoll,
+  errorResponse,
+  json,
+  publishUpdate,
+  readPollDetails,
+  Refused,
+} from '../../../lib/polls';
 import { getRedisClient } from '../../../lib/redis';
 import { canManage, toVisiblePoll } from '../../../lib/visitor';
 
@@ -37,6 +46,26 @@ export const GET: APIRoute = async ({ params, cookies }) => {
       JSON.stringify({ error: 'Failed to fetch poll' }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
+  }
+};
+
+// For the poll owner and administrators
+export const PATCH: APIRoute = async ({ params, request, cookies }) => {
+  try {
+    const details = readPollDetails(await request.json());
+
+    const poll = await changePoll(params.id, async (poll) => {
+      if (!(await canManage(cookies, poll))) {
+        throw new Refused(403, 'Only the owner can edit this poll');
+      }
+      applyPollDetails(poll, details);
+    });
+
+    await publishUpdate(poll.id, 'poll_updated');
+
+    return json(await toVisiblePoll(cookies, poll));
+  } catch (error) {
+    return errorResponse(error, 'Failed to update poll');
   }
 };
 

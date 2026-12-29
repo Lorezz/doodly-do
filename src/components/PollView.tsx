@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { usePollStore, type Participant, type Poll } from '../store/pollStore';
+import PollForm from './PollForm';
 
 interface PollViewProps {
   pollId: string;
@@ -9,6 +10,8 @@ export default function PollView({ pollId }: PollViewProps) {
   const getPoll = usePollStore((state) => state.getPoll);
   const addParticipant = usePollStore((state) => state.addParticipant);
   const deleteParticipant = usePollStore((state) => state.deleteParticipant);
+  const updateParticipant = usePollStore((state) => state.updateParticipant);
+  const updatePoll = usePollStore((state) => state.updatePoll);
   const deletePoll = usePollStore((state) => state.deletePoll);
   const loading = usePollStore((state) => state.loading);
 
@@ -18,6 +21,8 @@ export default function PollView({ pollId }: PollViewProps) {
   const [numPersons, setNumPersons] = useState(1);
   const [note, setNote] = useState('');
   const [email, setEmail] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [isEditingPoll, setIsEditingPoll] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [updateNotification, setUpdateNotification] = useState<string | null>(null);
@@ -34,15 +39,6 @@ export default function PollView({ pollId }: PollViewProps) {
       try {
         const fetchedPoll = await getPoll(pollId);
         setPoll(fetchedPoll);
-
-        if (fetchedPoll) {
-          // Initialize availability state for all date options
-          const initialAvailability: Record<string, boolean> = {};
-          fetchedPoll.dateOptions.forEach((option) => {
-            initialAvailability[option.id] = false;
-          });
-          setAvailability(initialAvailability);
-        }
       } catch (error) {
         console.error('Error fetching poll:', error);
       } finally {
@@ -79,23 +75,15 @@ export default function PollView({ pollId }: PollViewProps) {
           return;
         }
 
-        if (data.type === 'participant_added') {
-          // Show notification
-          setUpdateNotification(`${data.participantName} just joined!`);
+        const messages: Record<string, string> = {
+          participant_added: `${data.participantName} just joined!`,
+          participant_updated: `${data.participantName} changed their answer`,
+          participant_deleted: `${data.participantName} left the poll`,
+          poll_updated: 'The poll was updated',
+        };
 
-          // Auto-hide notification after 3 seconds
-          setTimeout(() => setUpdateNotification(null), 3000);
-
-          // Refresh poll data with forceRefresh to bypass cache
-          const updatedPoll = await getPoll(pollId, true);
-          if (updatedPoll) {
-            setPoll(updatedPoll);
-          }
-        }
-
-        if (data.type === 'participant_deleted') {
-          // Show notification
-          setUpdateNotification(`${data.participantName} left the poll`);
+        if (messages[data.type]) {
+          setUpdateNotification(messages[data.type]);
 
           // Auto-hide notification after 3 seconds
           setTimeout(() => setUpdateNotification(null), 3000);
@@ -140,37 +128,50 @@ export default function PollView({ pollId }: PollViewProps) {
     setIsSubmitting(true);
 
     try {
-      await addParticipant(pollId, {
+      const entry = {
         name: participantName.trim(),
-        availability,
+        // Every date on screen gets an answer, also the ones left unchecked
+        availability: Object.fromEntries(
+          (poll?.dateOptions ?? []).map(({ id }) => [id, availability[id] ?? false])
+        ),
         numPersons: numPersons || 1,
         note: note.trim() || undefined,
         email: email.trim() || undefined,
-      });
+      };
 
-      // Refresh poll data with forceRefresh
-      const updatedPoll = await getPoll(pollId, true);
-      setPoll(updatedPoll);
-
-      // Reset form
-      setParticipantName('');
-      setNumPersons(1);
-      setNote('');
-      setEmail('');
-      if (updatedPoll) {
-        const resetAvailability: Record<string, boolean> = {};
-        updatedPoll.dateOptions.forEach((opt) => {
-          resetAvailability[opt.id] = false;
-        });
-        setAvailability(resetAvailability);
+      if (editingId) {
+        await updateParticipant(pollId, editingId, entry);
+      } else {
+        await addParticipant(pollId, entry);
       }
 
-      showToast('Your availability has been recorded!', 'success');
+      // Refresh poll data with forceRefresh
+      setPoll(await getPoll(pollId, true));
+      fillForm();
+
+      showToast(editingId ? 'Your answer has been updated!' : 'Your availability has been recorded!', 'success');
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Failed to add participant', 'error');
+      showToast(error instanceof Error ? error.message : 'Failed to save your answer', 'error');
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  // Loads an entry in the form to edit it, or empties the form for a new one
+  const fillForm = (participant?: Participant) => {
+    setEditingId(participant?.id ?? null);
+    setParticipantName(participant?.name ?? '');
+    setNumPersons(participant?.numPersons ?? 1);
+    setNote(participant?.note ?? '');
+    setEmail(participant?.email ?? '');
+    setAvailability(participant?.availability ?? {});
+  };
+
+  const handleEdit = (participant: Participant) => {
+    fillForm(participant);
+    const nameField = document.getElementById('participantName');
+    nameField?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    nameField?.focus({ preventScroll: true });
   };
 
   const handleDeletePoll = async () => {
@@ -189,6 +190,7 @@ export default function PollView({ pollId }: PollViewProps) {
 
     try {
       await deleteParticipant(pollId, participant.id);
+      if (participant.id === editingId) fillForm();
 
       // Refresh poll data with forceRefresh
       const updatedPoll = await getPoll(pollId, true);
@@ -274,9 +276,27 @@ export default function PollView({ pollId }: PollViewProps) {
       {/* Poll Header */}
       <div className="card bg-base-100 shadow-xl">
         <div className="card-body">
-          <h2 className="card-title text-3xl">{poll.title}</h2>
-          {poll.description && (
-            <p className="text-base-content/70">{poll.description}</p>
+          {isEditingPoll ? (
+            <>
+              <h2 className="card-title text-2xl mb-4">Edit Poll</h2>
+              <PollForm
+                initial={poll}
+                submitLabel="Save Changes"
+                onSubmit={async (details) => {
+                  setPoll(await updatePoll(pollId, details));
+                  setIsEditingPoll(false);
+                  showToast('Poll updated', 'success');
+                }}
+                onCancel={() => setIsEditingPoll(false)}
+              />
+            </>
+          ) : (
+            <>
+              <h2 className="card-title text-3xl">{poll.title}</h2>
+              {poll.description && (
+                <p className="text-base-content/70">{poll.description}</p>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -334,7 +354,9 @@ export default function PollView({ pollId }: PollViewProps) {
                       </td>
                       {poll.dateOptions.map((option) => (
                         <td key={option.id} className="text-center">
-                          {participant.availability[option.id] ? (
+                          {participant.availability[option.id] === undefined ? (
+                            <span className="text-base-content/50 text-2xl" title="Not answered yet">?</span>
+                          ) : participant.availability[option.id] ? (
                             <span className="text-success text-2xl">✓</span>
                           ) : (
                             <span className="text-error text-2xl">✗</span>
@@ -342,6 +364,16 @@ export default function PollView({ pollId }: PollViewProps) {
                         </td>
                       ))}
                       <td className="text-center">
+                        {participant.isMine && (
+                          <button
+                            type="button"
+                            onClick={() => handleEdit(participant)}
+                            className="btn btn-outline btn-sm mr-2"
+                            title="Edit your entry"
+                          >
+                            Edit
+                          </button>
+                        )}
                         {(participant.isMine || poll.canManage) && (
                           <button
                             type="button"
@@ -368,7 +400,9 @@ export default function PollView({ pollId }: PollViewProps) {
       {/* Participation Form */}
       <div className="card bg-base-100 shadow-xl">
         <div className="card-body">
-          <h3 className="card-title text-xl mb-4">Add Your Availability</h3>
+          <h3 className="card-title text-xl mb-4">
+            {editingId ? 'Edit Your Availability' : 'Add Your Availability'}
+          </h3>
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="form-control">
               <label className="label" htmlFor="participantName">
@@ -460,8 +494,13 @@ export default function PollView({ pollId }: PollViewProps) {
               disabled={isSubmitting || loading}
               className="btn btn-success w-full"
             >
-              {isSubmitting ? 'Submitting...' : 'Submit Availability'}
+              {isSubmitting ? 'Submitting...' : editingId ? 'Save Changes' : 'Submit Availability'}
             </button>
+            {editingId && (
+              <button type="button" onClick={() => fillForm()} className="btn btn-ghost w-full">
+                Cancel
+              </button>
+            )}
           </form>
         </div>
       </div>
@@ -484,9 +523,21 @@ export default function PollView({ pollId }: PollViewProps) {
           Share Poll
         </button>
         {poll.canManage && (
-          <button type="button" onClick={handleDeletePoll} className="btn btn-outline btn-error">
-            Delete Poll
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setIsEditingPoll(true);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="btn btn-outline"
+            >
+              Edit Poll
+            </button>
+            <button type="button" onClick={handleDeletePoll} className="btn btn-outline btn-error">
+              Delete Poll
+            </button>
+          </>
         )}
       </div>
     </div>

@@ -1,82 +1,65 @@
 import type { APIRoute } from 'astro';
-import { getRedisClient } from '../../../../../lib/redis';
+import {
+  answersFor,
+  changePoll,
+  errorResponse,
+  json,
+  publishUpdate,
+  readEntry,
+  Refused,
+} from '../../../../../lib/polls';
 import { trackPollActivity } from '../../../../../lib/scheduler';
 import { canManage, isMine, toVisiblePoll, type StoredPoll } from '../../../../../lib/visitor';
 
+function findEntry(poll: StoredPoll, participantId?: string) {
+  const participant = poll.participants.find((p) => p.id === participantId);
+  if (!participant) throw new Refused(404, 'Participant not found');
+  return participant;
+}
+
+// Only for who added the entry: nobody else can answer in their place
+export const PATCH: APIRoute = async ({ params, request, cookies }) => {
+  try {
+    const entry = readEntry(await request.json());
+
+    const poll = await changePoll(params.id, (poll) => {
+      const participant = findEntry(poll, params.participantId);
+      if (!isMine(cookies, participant)) {
+        throw new Refused(403, 'You can only edit your own entries');
+      }
+      Object.assign(participant, entry, {
+        availability: answersFor(poll.dateOptions, entry.availability),
+      });
+    });
+
+    await publishUpdate(poll.id, 'participant_updated', entry.name);
+    await trackPollActivity(poll.id);
+
+    return json({ poll: await toVisiblePoll(cookies, poll) });
+  } catch (error) {
+    return errorResponse(error, 'Failed to update participant');
+  }
+};
+
+// For who added the entry, the poll owner and administrators
 export const DELETE: APIRoute = async ({ params, cookies }) => {
   try {
-    const redis = getRedisClient();
-    const { id, participantId } = params;
+    let name = '';
 
-    if (!id || !participantId) {
-      return new Response(
-        JSON.stringify({ error: 'Poll ID and Participant ID are required' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Get existing poll
-    const pollData = await redis.get(`poll:${id}`);
-
-    if (!pollData) {
-      return new Response(
-        JSON.stringify({ error: 'Poll not found' }),
-        { status: 404, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    const poll: StoredPoll = JSON.parse(pollData);
-
-    // Find the participant
-    const participantIndex = poll.participants.findIndex(
-      (p) => p.id === participantId
-    );
-
-    if (participantIndex === -1) {
-      return new Response(
-        JSON.stringify({ error: 'Participant not found' }),
-        { status: 404, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    const participant = poll.participants[participantIndex];
-
-    // Only who added the entry, the poll owner or an administrator
-    if (!isMine(cookies, participant) && !(await canManage(cookies, poll))) {
-      return new Response(
-        JSON.stringify({ error: 'You can only delete your own entries' }),
-        { status: 403, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Remove the participant
-    poll.participants.splice(participantIndex, 1);
-
-    // Save updated poll back to Redis
-    await redis.set(`poll:${id}`, JSON.stringify(poll));
-
-    // Publish update event to Redis pub/sub channel
-    await redis.publish(
-      `poll:${id}:updates`,
-      JSON.stringify({
-        type: 'participant_deleted',
-        participantName: participant.name,
-        timestamp: new Date().toISOString(),
-      })
-    );
-
-    // Track activity for notifications
-    await trackPollActivity(id);
-
-    return new Response(JSON.stringify({ poll: await toVisiblePoll(cookies, poll) }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
+    const poll = await changePoll(params.id, async (poll) => {
+      const participant = findEntry(poll, params.participantId);
+      if (!isMine(cookies, participant) && !(await canManage(cookies, poll))) {
+        throw new Refused(403, 'You can only delete your own entries');
+      }
+      name = participant.name;
+      poll.participants = poll.participants.filter((p) => p !== participant);
     });
+
+    await publishUpdate(poll.id, 'participant_deleted', name);
+    await trackPollActivity(poll.id);
+
+    return json({ poll: await toVisiblePoll(cookies, poll) });
   } catch (error) {
-    console.error('Error deleting participant:', error);
-    return new Response(
-      JSON.stringify({ error: 'Failed to delete participant' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+    return errorResponse(error, 'Failed to delete participant');
   }
 };

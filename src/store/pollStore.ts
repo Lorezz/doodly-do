@@ -28,17 +28,33 @@ export interface Poll {
   canManage: boolean; // This visitor is the owner or an administrator
 }
 
+export type PollDetails = Pick<Poll, 'title' | 'description' | 'notificationEmails' | 'dateOptions'>;
+export type Entry = Omit<Participant, 'id' | 'isMine'>;
+
 interface PollStore {
   polls: Record<string, Poll>;
   loading: boolean;
   error: string | null;
-  createPoll: (poll: Omit<Poll, 'id' | 'participants' | 'createdAt' | 'canManage'>) => Promise<string>;
+  createPoll: (poll: PollDetails) => Promise<string>;
   getPoll: (id: string, forceRefresh?: boolean) => Promise<Poll | null>;
-  addParticipant: (pollId: string, participant: Omit<Participant, 'id' | 'isMine'>) => Promise<void>;
+  addParticipant: (pollId: string, participant: Entry) => Promise<void>;
   deleteParticipant: (pollId: string, participantId: string) => Promise<void>;
+  updateParticipant: (pollId: string, participantId: string, entry: Entry) => Promise<Poll>;
+  updatePoll: (pollId: string, details: PollDetails) => Promise<Poll>;
   deletePoll: (pollId: string) => Promise<void>;
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
+}
+
+async function patch(url: string, body: unknown) {
+  const response = await fetch(url, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'Failed to save');
+  return data;
 }
 
 export const usePollStore = create<PollStore>((set, get) => ({
@@ -185,6 +201,18 @@ export const usePollStore = create<PollStore>((set, get) => ({
       set({ error: errorMessage, loading: false });
       throw error;
     }
+  },
+
+  updateParticipant: async (pollId, participantId, entry) => {
+    const { poll } = await patch(`/api/polls/${pollId}/participants/${participantId}`, entry);
+    set((state) => ({ polls: { ...state.polls, [pollId]: poll } }));
+    return poll;
+  },
+
+  updatePoll: async (pollId, details) => {
+    const poll = await patch(`/api/polls/${pollId}`, details);
+    set((state) => ({ polls: { ...state.polls, [pollId]: poll } }));
+    return poll;
   },
 
   deletePoll: async (pollId) => {
