@@ -26,18 +26,14 @@ export default async function sendMail(
 	subject: string,
 	message: string,
 ) {
-	try {
-		const data = await deliverMail(
-			to,
-			subject,
-			`
+	const data = await deliverMail(
+		to,
+		subject,
+		`
     <div>
     <strong>New activity on your poll 🚀</strong>
     ${message}
     </div>`,
-		);
-		console.log({ data });
-	} catch (error) {
-		console.error({ error });
-	}
+	);
+	console.log({ data });
 }

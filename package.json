@@ -23,10 +23,12 @@
     "dev": "astro dev --port 3000",
     "build": "astro build",
     "preview": "astro preview",
+    "test": "bun test",
     "astro": "astro"
   },
   "type": "module",
   "devDependencies": {
+    "@types/bun": "^1.5.0",
     "@types/js-cookie": "^3.0.6",
     "@types/node-cron": "^4.6.0"
   }

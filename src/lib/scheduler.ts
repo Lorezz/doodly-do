@@ -4,8 +4,6 @@ import sendMail from "./email";
 import type { Poll } from "../store/pollStore";
 // import { config } from "dotenv";
 // config();
-// Track last notification time for each poll
-const lastNotificationMap = new Map<string, number>();
 
 // Cleanup polls older than 1 month
 async function cleanupOldPolls() {
@@ -64,14 +62,13 @@ async function cleanupOldPolls() {
 	}
 }
 
-// Send activity notifications to poll creators
-async function sendActivityNotifications() {
+// Send activity notifications to poll creators. A poll's activity key marks
+// activity not notified yet, and the hourly schedule limits how often we write.
+export async function sendActivityNotifications() {
 	console.log("[Scheduler] Checking for poll activity...");
 
 	try {
 		const redis = getRedisClient();
-		const now = Date.now();
-
 		// Get all poll keys
 		const keys: string[] = [];
 		let cursor = "0";
@@ -102,23 +99,11 @@ async function sendActivityNotifications() {
 			// Skip if no notification emails
 			if (!poll.notificationEmails) continue;
 
-			// Get last activity timestamp for this poll
+			// Take the pending activity: anything newer sets the key again
 			const activityKey = `${key}:activity`;
-			const lastActivity = await redis.get(activityKey);
+			const lastActivity = await redis.getdel(activityKey);
 
-			if (!lastActivity) continue;
-
-			const lastActivityTime = Number.parseInt(lastActivity);
-			const lastNotificationTime = lastNotificationMap.get(poll.id) || 0;
-
-			// Check if there was activity since last notification
-			// And if we haven't sent a notification in the last hour
-			const oneHourAgo = now - 60 * 60 * 1000;
-
-			if (
-				lastActivityTime > lastNotificationTime &&
-				lastNotificationTime < oneHourAgo
-			) {
+			if (lastActivity) {
 				// Send notification email
 				const emails = poll.notificationEmails
 					.split(";")
@@ -135,12 +120,12 @@ async function sendActivityNotifications() {
              <p>Current participants: ${poll.participants.length}</p>`,
 					);
 
-					// Update last notification time
-					lastNotificationMap.set(poll.id, now);
 					console.log(
 						`[Scheduler] Sent activity notification for poll: ${poll.title}`,
 					);
 				} catch (error) {
+					// Put it back, so the next run tries again
+					await redis.set(activityKey, lastActivity, "NX");
 					console.error(
 						`[Scheduler] Error sending notification for poll ${poll.id}:`,
 						error,

@@ -2,6 +2,8 @@ import type { APIRoute } from 'astro';
 import { getSecret } from 'astro:env/server';
 import Redis from 'ioredis';
 
+const HEARTBEAT_MS = 25_000;
+
 export const GET: APIRoute = async ({ params }) => {
   const { id } = params;
 
@@ -15,40 +17,50 @@ export const GET: APIRoute = async ({ params }) => {
   // Create a dedicated Redis subscriber client
   const subscriber = new Redis(getSecret('REDIS_URL') ?? '');
 
+  let closed = false;
+  let heartbeat: ReturnType<typeof setInterval> | undefined;
+
+  const cleanUp = () => {
+    clearInterval(heartbeat);
+    subscriber.disconnect();
+  };
+
   const stream = new ReadableStream({
     start(controller) {
       const encoder = new TextEncoder();
-
-      // Send initial connection message
-      controller.enqueue(
-        encoder.encode(`data: ${JSON.stringify({ type: 'connected' })}\n\n`)
-      );
-
-      // Subscribe to poll updates channel
-      subscriber.subscribe(`poll:${id}:updates`, (err) => {
-        if (err) {
-          console.error('Failed to subscribe to Redis channel:', err);
-          controller.close();
-          subscriber.quit();
-        }
-      });
+      const send = (text: string) => controller.enqueue(encoder.encode(text));
 
       // Handle incoming messages
-      subscriber.on('message', (channel, message) => {
-        if (channel === `poll:${id}:updates`) {
-          controller.enqueue(encoder.encode(`data: ${message}\n\n`));
-        }
+      subscriber.on('message', (_channel, message) => {
+        send(`data: ${message}\n\n`);
       });
 
       // Handle Redis errors
       subscriber.on('error', (err) => {
         console.error('Redis subscriber error:', err);
       });
+
+      // Subscribe to poll updates channel
+      subscriber.subscribe(`poll:${id}:updates`, (err) => {
+        if (closed) return;
+        if (err) {
+          console.error('Failed to subscribe to Redis channel:', err);
+          cleanUp();
+          controller.close();
+          return;
+        }
+
+        // Only now: updates published before the subscription would be lost
+        send(`data: ${JSON.stringify({ type: 'connected' })}\n\n`);
+
+        // Proxies cut connections that stay silent for too long
+        heartbeat = setInterval(() => send(': keep-alive\n\n'), HEARTBEAT_MS);
+      });
     },
     cancel() {
       // Clean up when client disconnects
-      subscriber.unsubscribe(`poll:${id}:updates`);
-      subscriber.quit();
+      closed = true;
+      cleanUp();
     },
   });
 
@@ -57,6 +69,7 @@ export const GET: APIRoute = async ({ params }) => {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
       Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no', // nginx would hold events back otherwise
     },
   });
 };

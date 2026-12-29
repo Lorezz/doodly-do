@@ -1,0 +1,39 @@
+// Runs before every test file. Bun loads .env on its own, so the real Redis and
+// Resend settings are replaced here: tests never touch real data or send emails.
+import { mock } from "bun:test";
+
+export interface SentEmail {
+	from: string;
+	to: string[];
+	subject: string;
+	html: string;
+}
+
+export const resend = { sent: [] as SentEmail[], failing: false };
+
+const server = Bun.serve({
+	port: 0,
+	async fetch(request) {
+		if (resend.failing) {
+			return Response.json(
+				{ name: "validation_error", message: "domain not verified", statusCode: 403 },
+				{ status: 403 },
+			);
+		}
+		resend.sent.push((await request.json()) as SentEmail);
+		return Response.json({ id: "test-email" });
+	},
+});
+server.unref();
+
+process.env.REDIS_URL =
+	process.env.TEST_REDIS_URL || "redis://localhost:6379/15";
+process.env.RESEND_BASE_URL = server.url.origin;
+process.env.RESEND_API_KEY = "re_test";
+process.env.EMAIL_FROM = "Test <test@example.test>";
+process.env.PUBLIC_URL = "http://app.test";
+
+// Provided by Astro at build time, so it does not exist here
+mock.module("astro:env/server", () => ({
+	getSecret: (key: string) => process.env[key],
+}));

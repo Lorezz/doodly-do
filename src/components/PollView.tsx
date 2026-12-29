@@ -71,6 +71,7 @@ export default function PollView({ pollId }: PollViewProps) {
   useEffect(() => {
     if (!pollId) return;
 
+    let wasConnected = false;
     const eventSource = new EventSource(`/api/polls/${pollId}/events`);
 
     eventSource.onopen = () => {
@@ -83,6 +84,12 @@ export default function PollView({ pollId }: PollViewProps) {
 
         if (data.type === 'connected') {
           console.log('Connected to poll updates');
+          // After a reconnection, catch up on what was missed meanwhile
+          if (wasConnected) {
+            const latestPoll = await getPoll(pollId, true);
+            if (latestPoll) setPoll(latestPoll);
+          }
+          wasConnected = true;
           return;
         }
 
@@ -119,8 +126,8 @@ export default function PollView({ pollId }: PollViewProps) {
     };
 
     eventSource.onerror = (error) => {
+      // Not closed here: the browser reconnects on its own
       console.error('SSE error:', error);
-      eventSource.close();
     };
 
     // Cleanup on unmount
