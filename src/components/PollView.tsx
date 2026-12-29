@@ -232,15 +232,15 @@ export default function PollView({ pollId }: PollViewProps) {
         )}
       </div>
       {participant.note && (
-        <div className="text-xs text-base-content/70 italic">{participant.note}</div>
+        <div className="text-xs text-base-content/80 italic">{participant.note}</div>
       )}
       {participant.email && (
-        <div className="text-xs text-base-content/70">
+        <div className="text-xs text-base-content/80">
           {participant.email}
         </div>
       )}
       {participant.emailPending && (
-        <div className="text-xs text-base-content/70">
+        <div className="text-xs text-base-content/80">
           Email added when you open the link we sent you
         </div>
       )}
@@ -297,7 +297,7 @@ export default function PollView({ pollId }: PollViewProps) {
             </svg>
             <span>Poll Not Found</span>
           </div>
-          <h2 className="card-title mt-4">Poll Not Found</h2>
+          <h1 className="card-title mt-4">Poll Not Found</h1>
           <p>The poll you're looking for doesn't exist.</p>
           <a href="/" className="btn btn-primary mt-4">
             Create a New Poll
@@ -336,7 +336,7 @@ export default function PollView({ pollId }: PollViewProps) {
         <div className="card-body">
           {isEditingPoll ? (
             <>
-              <h2 className="card-title text-2xl mb-4">Edit Poll</h2>
+              <h1 className="card-title text-2xl mb-4">Edit Poll</h1>
               <PollForm
                 initial={poll}
                 submitLabel="Save Changes"
@@ -355,12 +355,12 @@ export default function PollView({ pollId }: PollViewProps) {
             </>
           ) : (
             <>
-              <h2 className="card-title text-3xl">{poll.title}</h2>
+              <h1 className="card-title text-3xl wrap-anywhere">{poll.title}</h1>
               {poll.description && (
-                <p className="text-base-content/70">{poll.description}</p>
+                <p className="text-base-content/80 wrap-anywhere">{poll.description}</p>
               )}
               {!!poll.pendingNotificationCount && (
-                <p className="text-sm text-base-content/70">
+                <p className="text-sm text-base-content/80">
                   Notification emails waiting to be confirmed: {poll.pendingNotificationCount}. Each one is
                   added when its link is opened, within 24 hours.
                 </p>
@@ -373,7 +373,7 @@ export default function PollView({ pollId }: PollViewProps) {
       {/* Availability Grid */}
       <div className="card bg-base-100 shadow-xl overflow-x-auto">
         <div className="card-body">
-          <h3 className="card-title text-xl mb-4">Availability</h3>
+          <h2 className="card-title text-xl mb-4">Availability</h2>
           {/* Phones: one block per date, since a table would only show one at a time */}
           <div className="md:hidden">
             <ul className="space-y-3">
@@ -381,7 +381,7 @@ export default function PollView({ pollId }: PollViewProps) {
                 const answers = [
                   { mark: '✓', label: 'Available', style: 'text-success-ink', value: true },
                   { mark: '✗', label: 'Not available', style: 'text-error-ink', value: false },
-                  { mark: '?', label: 'Not answered yet', style: 'text-base-content/70', value: undefined },
+                  { mark: '?', label: 'Not answered yet', style: 'text-base-content/80', value: undefined },
                 ].map((answer) => ({
                   ...answer,
                   people: poll.participants.filter((p) => p.availability[option.id] === answer.value),
@@ -390,9 +390,9 @@ export default function PollView({ pollId }: PollViewProps) {
                   <li key={option.id} className="rounded-lg border border-(--line) p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <h4 className="font-semibold">{formatDate(option.date, option.time)}</h4>
+                        <h3 className="font-semibold">{formatDate(option.date, option.time)}</h3>
                         {option.location && (
-                          <p className="text-sm text-base-content/70">{option.location}</p>
+                          <p className="text-sm text-base-content/80">{option.location}</p>
                         )}
                       </div>
                       <span className="badge badge-neutral shrink-0">
@@ -415,9 +415,9 @@ export default function PollView({ pollId }: PollViewProps) {
               })}
             </ul>
 
-            <h4 className="font-display text-lg font-semibold mt-6">Who answered</h4>
+            <h3 className="font-display text-lg font-semibold mt-6">Who answered</h3>
             {poll.participants.length === 0 ? (
-              <p className="mt-2 text-base-content/70">
+              <p className="mt-2 text-base-content/80">
                 No participants yet. Be the first to add your availability!
               </p>
             ) : (
@@ -442,7 +442,7 @@ export default function PollView({ pollId }: PollViewProps) {
                       <div className="flex flex-col gap-1">
                         <div className="font-semibold">{formatDate(option.date, option.time)}</div>
                         {option.location && (
-                          <div className="text-xs font-normal text-base-content/70">{option.location}</div>
+                          <div className="text-xs font-normal text-base-content/80">{option.location}</div>
                         )}
                         <div className="badge badge-sm badge-neutral self-center">
                           {getAvailabilityCount(option.id)} available
@@ -456,7 +456,7 @@ export default function PollView({ pollId }: PollViewProps) {
               <tbody>
                 {poll.participants.length === 0 ? (
                   <tr>
-                    <td colSpan={poll.dateOptions.length + 2} className="text-center text-base-content/50 italic">
+                    <td colSpan={poll.dateOptions.length + 2} className="text-center text-base-content/80 italic">
                       No participants yet. Be the first to add your availability!
                     </td>
                   </tr>
@@ -469,7 +469,7 @@ export default function PollView({ pollId }: PollViewProps) {
                       {poll.dateOptions.map((option) => (
                         <td key={option.id} className="text-center">
                           {participant.availability[option.id] === undefined ? (
-                            <span className="text-base-content/50 text-2xl" title="Not answered yet">?</span>
+                            <span className="text-base-content/80 text-2xl" title="Not answered yet">?</span>
                           ) : participant.availability[option.id] ? (
                             <span className="text-success-ink text-2xl">✓</span>
                           ) : (
@@ -492,9 +492,9 @@ export default function PollView({ pollId }: PollViewProps) {
       {/* Participation Form */}
       <div className="card bg-base-100 shadow-xl">
         <div className="card-body">
-          <h3 className="card-title text-xl mb-4">
+          <h2 className="card-title text-xl mb-4">
             {editingId ? 'Edit Your Availability' : 'Add Your Availability'}
-          </h3>
+          </h2>
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="form-control">
               <label className="label" htmlFor="participantName">
@@ -580,7 +580,7 @@ export default function PollView({ pollId }: PollViewProps) {
                       <div className="flex flex-col">
                         <span className="label-text text-base">{formatDate(option.date, option.time)}</span>
                         {option.location && (
-                          <span className="label-text-alt text-base-content/70">{option.location}</span>
+                          <span className="label-text-alt text-base-content/80">{option.location}</span>
                         )}
                       </div>
                     </label>
@@ -592,7 +592,7 @@ export default function PollView({ pollId }: PollViewProps) {
             <button
               type="submit"
               disabled={isSubmitting || loading}
-              className="btn btn-success w-full"
+              className="btn btn-primary w-full"
             >
               {isSubmitting ? 'Submitting...' : editingId ? 'Save Changes' : 'Submit Availability'}
             </button>

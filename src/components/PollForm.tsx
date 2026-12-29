@@ -135,7 +135,7 @@ export default function PollForm({ initial, submitLabel, onSubmit, onCancel }: P
           <span className="label-text font-semibold">Date Options *</span>
         </label>
         {initial && (
-          <p className="text-sm text-base-content/70 mb-2">
+          <p className="text-sm text-base-content/80 mb-2">
             Changing the day or time of an option clears the answers it already has.
           </p>
         )}

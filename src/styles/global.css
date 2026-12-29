@@ -48,6 +48,12 @@
   color: var(--color-error-ink);
 }
 
+/* Too faint in daisyUI, above all on the dark theme */
+.label,
+.table :where(thead) {
+  color: color-mix(in oklab, var(--color-base-content) 80%, transparent);
+}
+
 .checkbox-primary:not(:checked) {
   border-color: var(--color-primary-ink);
 }
