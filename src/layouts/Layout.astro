@@ -32,7 +32,7 @@ const isHome = Astro.url.pathname === '/';
     </script>
     <title>{title ? `${title} | Doodly-Do` : 'Doodly-Do: find a day that works for everyone'}</title>
   </head>
-  <body class="bg-base-200 min-h-dvh">
+  <body class="bg-base-200 min-h-dvh flex flex-col">
     <header class="bg-base-100 border-b border-base-300">
       <nav class="mx-auto max-w-6xl flex items-center justify-between gap-4 px-6 py-3" aria-label="Main">
         <a href="/" class="flex items-center gap-2.5 font-display text-2xl font-bold tracking-tight">
@@ -50,7 +50,16 @@ const isHome = Astro.url.pathname === '/';
         </div>
       </nav>
     </header>
-    {fullWidth ? <slot /> : <div class="p-6"><slot /></div>}
+    <div class:list={['grow', !fullWidth && 'p-6']}><slot /></div>
+    <footer class="border-t border-base-300">
+      <nav class="mx-auto max-w-6xl flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6 py-6" aria-label="Footer">
+        <span>Doodly-Do, find a day that works for everyone</span>
+        <span class="flex gap-6">
+          <a href="/privacy" class="link">Privacy</a>
+          <a href="https://github.com/Lorezz/doodly-do" class="link">Source code on GitHub</a>
+        </span>
+      </nav>
+    </footer>
   </body>
 </html>
 

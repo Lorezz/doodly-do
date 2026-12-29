@@ -1,0 +1,133 @@
+---
+import { getSecret } from 'astro:env/server';
+import Layout from '../layouts/Layout.astro';
+
+export const prerender = false;
+
+// Keep this page in step with what the code stores, and for how long
+const contact = getSecret('CONTACT_EMAIL');
+
+const kept = [
+  { what: 'Polls, with their answers and emails', time: '30 days after the last proposed date' },
+  { what: 'An email you have not confirmed', time: '24 hours' },
+  { what: 'The emails to tell about a cancelled poll', time: 'Until they are told, a few days at most' },
+  { what: 'The list of polls of your browser, and the one that links your email to the polls you created', time: '1 year after the last addition' },
+  { what: 'The note that your browser confirmed an email', time: '1 year' },
+  { what: 'Your request to stop all emails', time: 'Until you allow them again' },
+  { what: 'Your IP address, when you ask for a login or recovery link', time: '15 seconds' },
+];
+---
+
+<Layout title="Privacy">
+  <main class="mx-auto max-w-2xl py-8 space-y-10">
+    <header>
+      <h1 class="text-4xl font-bold">Privacy</h1>
+      <p class="mt-4 text-lg">
+        Doodly-Do has no accounts, no ads and no tracking. It keeps what a poll needs to work, and
+        deletes it when the poll is over.
+      </p>
+      <p class="mt-2 text-sm text-base-content/80">Last updated: December 29, 2026</p>
+    </header>
+
+    <section class="space-y-3">
+      <h2 class="text-2xl font-bold">What we keep, and who sees it</h2>
+      <ul class="list-disc pl-5 space-y-2">
+        <li>
+          <strong>Polls and answers.</strong> Titles, descriptions, dates, places, names,
+          availability, number of people and notes. Anyone with the link to a poll can see them, so
+          do not write anything private there. A nickname is fine.
+        </li>
+        <li>
+          <strong>Emails, only if you leave one.</strong> We use them to send the updates you asked
+          for, and to let you manage your polls from other devices. They are visible to you, to who
+          manages the poll and to the administrator of the site, never to the other participants.
+        </li>
+        <li>
+          <strong>Your IP address,</strong> for a few seconds, to limit repeated requests for login
+          and recovery links. The servers that host the site may also record it in their technical
+          logs.
+        </li>
+      </ul>
+      <p>We do not sell this data, and we do not use it for anything else.</p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-2xl font-bold">For how long</h2>
+      <dl class="rounded-box bg-base-100 divide-y divide-base-300">
+        {kept.map(({ what, time }) => (
+          <div class="px-5 py-3 sm:grid sm:grid-cols-[3fr_2fr] sm:gap-6">
+            <dt>{what}</dt>
+            <dd class="font-semibold">{time}</dd>
+          </div>
+        ))}
+      </dl>
+      <p>
+        You do not have to wait: deleting an answer or a poll removes it from our database right
+        away, together with the emails left on it. Emails for a cancellation you chose to announce
+        are the only exception.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-2xl font-bold">Cookies</h2>
+      <p>
+        We only use what the site needs to work, so there is no banner to accept. When you create or
+        answer a poll, a cookie that lasts one year lets us recognize your browser, so that you can
+        change what you added. Administrators get another one when they log in, for 7 days. If you
+        pick the light or dark theme, your browser remembers the choice and does not send it to us.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-2xl font-bold">Services we rely on</h2>
+      <ul class="list-disc pl-5 space-y-2">
+        <li><strong>OVHcloud</strong> hosts the site.</li>
+        <li><strong>Upstash</strong> hosts the database.</li>
+        <li>
+          <strong>Resend</strong> delivers the emails, so it receives your address and the text of
+          each message.
+        </li>
+      </ul>
+      <p>
+        They handle data on our behalf, and some of them may do so outside the European Union.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-2xl font-bold">Your choices and rights</h2>
+      <ul class="list-disc pl-5 space-y-2">
+        <li>You can change or delete your answers and polls yourself, from the page of the poll.</li>
+        <li>Every update we send has a link to stop all emails.</li>
+        <li>
+          You can ask us for a copy of your data, to correct it or to delete it, and object to how
+          we use it. You can also complain to the data protection authority of your country.
+        </li>
+      </ul>
+      <p>
+        We process polls and answers to provide the service you ask for, emails because you confirm
+        them, and IP addresses because we have a legitimate interest in preventing abuse.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-2xl font-bold">Contact</h2>
+      <p>
+        Doodly-Do is a personal project by Lorenzo Ponticelli, aka{' '}
+        <a href="https://github.com/Lorezz" class="link text-primary-ink">lorezz</a>, who is
+        responsible for this data.{' '}
+        {contact ? (
+          <>
+            For any question or request, write to{' '}
+            <a href={`mailto:${contact}`} class="link text-primary-ink">{contact}</a>.
+          </>
+        ) : (
+          <>
+            For any question or request, open an issue{' '}
+            <a href="https://github.com/Lorezz/doodly-do/issues" class="link text-primary-ink">on GitHub</a>.
+            Issues are public: do not put personal details in them.
+          </>
+        )}
+      </p>
+    </section>
+  </main>
+</Layout>
