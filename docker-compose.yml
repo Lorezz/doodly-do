@@ -7,7 +7,8 @@ services:
       dockerfile: Dockerfile
     container_name: doodle-poll-app
     ports:
-      - "4321:4321"
+      # Only from this machine: in production the proxy uses the Docker network
+      - "127.0.0.1:4321:4321"
     environment:
       - NODE_ENV=production
       - HOST=0.0.0.0
