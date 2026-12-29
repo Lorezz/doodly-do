@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { reload, setNotificationEmails } from "../../lib/addresses";
 import { isAdmin, unauthorized } from "../../lib/auth";
+import { rememberPoll } from "../../lib/myPolls";
 import { errorResponse, readNotificationEmails } from "../../lib/polls";
 import { getRedisClient } from "../../lib/redis";
 import {
@@ -94,6 +95,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
 		// Save poll to Redis with key pattern: poll:{id}
 		await redis.set(`poll:${pollId}`, JSON.stringify(poll));
+		await rememberPoll(visitor, pollId);
 
 		const results = await setNotificationEmails(poll, emails, visitor);
 		const visiblePoll = await toVisiblePoll(cookies, await reload(pollId));

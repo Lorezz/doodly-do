@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { reload, setEntryEmail } from '../../../../lib/addresses';
+import { rememberPoll } from '../../../../lib/myPolls';
 import {
   answersFor,
   changePoll,
@@ -26,6 +27,7 @@ export const POST: APIRoute = async ({ params, request, cookies }) => {
       });
     });
 
+    await rememberPoll(guestHash, poll.id);
     await publishUpdate(poll.id, 'participant_added', entry.name);
     await trackPollActivity(poll.id);
 

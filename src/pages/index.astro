@@ -1,7 +1,16 @@
 ---
 import HeroSketch from '../components/HeroSketch.astro';
+import MyPolls from '../components/MyPolls.astro';
 import PollCreator from '../components/PollCreator.tsx';
 import Layout from '../layouts/Layout.astro';
+import { listMyPolls } from '../lib/myPolls';
+
+// The page is still useful without the list
+const myPolls = await listMyPolls(Astro.cookies).catch((error) => {
+  console.error('Error listing the polls of a visitor:', error);
+  return [];
+});
+Astro.response.headers.set('Cache-Control', 'private, no-store');
 
 const steps = [
   { title: 'Suggest some dates', text: 'Add the days you have in mind, with a time and a place if you like.' },
@@ -45,6 +54,9 @@ const notifications = [
       </div>
     </section>
 
+    {/* Whoever comes back finds their polls first */}
+    {myPolls.length > 0 && <MyPolls polls={myPolls} />}
+
     <section
       class="mx-auto max-w-6xl px-6 py-12 lg:py-16 grid grid-cols-1 gap-10 lg:grid-cols-[1fr_2fr] items-start"
     >
@@ -68,6 +80,8 @@ const notifications = [
         <PollCreator client:load />
       </div>
     </section>
+
+    {myPolls.length === 0 && <MyPolls polls={[]} />}
 
     <section class="bg-base-100 border-t border-base-300">
       <div class="mx-auto max-w-6xl px-6 py-12 lg:py-16 grid grid-cols-1 gap-10 lg:gap-16 lg:grid-cols-2 items-center">

@@ -7,7 +7,7 @@ import { cookieOptions, hash, isAdmin, newToken } from "./auth";
 // Recognizes the browser that created a poll or an entry, without accounts.
 // The secret lives in a cookie that page scripts cannot read; Redis has its hash.
 const VISITOR_COOKIE = "dodlydo-visitor";
-const VISITOR_TTL = 365 * 24 * 60 * 60; // 1 year
+export const VISITOR_TTL = 365 * 24 * 60 * 60; // 1 year
 
 export interface StoredParticipant
 	extends Omit<Participant, "isMine" | "emailPending"> {
@@ -29,6 +29,12 @@ export interface StoredPoll
 	pendingNotifications?: PendingEmail[];
 }
 
+// The visitor's hash, if they have a cookie already
+export function visitorHash(cookies: AstroCookies): string | undefined {
+	const secret = cookies.get(VISITOR_COOKIE)?.value;
+	return secret ? hash(secret) : undefined;
+}
+
 // Returns the visitor's hash, giving them a cookie if they have none
 export function identifyVisitor(cookies: AstroCookies): string {
 	const secret = cookies.get(VISITOR_COOKIE)?.value || newToken();
@@ -43,8 +49,8 @@ export async function canManage(
 	cookies: AstroCookies,
 	poll: StoredPoll,
 ): Promise<boolean> {
-	const secret = cookies.get(VISITOR_COOKIE)?.value;
-	if (secret && poll.ownerHash === hash(secret)) return true;
+	const visitor = visitorHash(cookies);
+	if (visitor && poll.ownerHash === visitor) return true;
 	return isAdmin(cookies);
 }
 
@@ -52,8 +58,8 @@ export function isMine(
 	cookies: AstroCookies,
 	participant: StoredParticipant,
 ): boolean {
-	const secret = cookies.get(VISITOR_COOKIE)?.value;
-	return !!secret && participant.guestHash === hash(secret);
+	const visitor = visitorHash(cookies);
+	return !!visitor && participant.guestHash === visitor;
 }
 
 const isWaiting = (pending?: PendingEmail) =>

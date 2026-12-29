@@ -1,8 +1,8 @@
-import type { Poll } from "../store/pollStore";
+import type { Participant } from "../store/pollStore";
 
 // How many people can make it on a date: an entry may be for more than one
 export const peopleAvailable = (
-	poll: Pick<Poll, "participants">,
+	poll: { participants: Pick<Participant, "availability" | "numPersons">[] },
 	dateOptionId: string,
 ): number =>
 	poll.participants

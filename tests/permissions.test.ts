@@ -52,6 +52,18 @@ test("strangers, voters and owners of other polls cannot delete the poll", async
 	expect((await view(id, voter)).id).toBe(id);
 });
 
+test("a poll and an entry without an owner belong to nobody", async () => {
+	const id = await createPoll();
+	await addParticipant(id, "Anna");
+	const { ownerHash, ...poll } = JSON.parse((await getRedisClient().get(`poll:${id}`)) ?? "");
+	delete poll.participants[0].guestHash;
+	await getRedisClient().set(`poll:${id}`, JSON.stringify(poll));
+
+	const seen = await view(id, new Browser());
+	expect(seen.canManage).toBe(false);
+	expect(seen.participants[0].isMine).toBe(false);
+});
+
 test("an entry can be deleted by its author, the owner and the administrator", async () => {
 	const [owner, voter] = [new Browser(), new Browser()];
 	const id = await createPoll(undefined, owner);

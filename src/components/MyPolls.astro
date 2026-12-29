@@ -1,0 +1,61 @@
+---
+import type { MyPoll } from '../lib/myPolls';
+import { describeOption } from '../lib/notices';
+
+interface Props {
+  polls: MyPoll[];
+}
+
+const { polls } = Astro.props;
+
+const standing = ({ answers, best, isActive }: MyPoll) => {
+  if (answers === 0) return 'No answers yet';
+  const count = `${answers} ${answers === 1 ? 'answer' : 'answers'}`;
+  if (best.options.length === 0) return `${count}, no date works yet`;
+  const dates =
+    best.options.length === 1 ? describeOption(best.options[0]) : `${best.options.length} dates tied`;
+  return `${count}. ${isActive ? 'Best so far' : 'Best date'}: ${dates}, ${best.people} available`;
+};
+---
+
+<section class:list={{ 'border-b border-base-300': polls.length > 0 }}>
+  <div class="mx-auto max-w-6xl px-6 py-12 lg:py-16 grid grid-cols-1 gap-8 lg:gap-10 lg:grid-cols-[1fr_2fr] items-start">
+    <div>
+      <h2 class="text-3xl font-bold">Keep track of your doodles</h2>
+      <p class="mt-4 text-base-content/80 max-w-md">
+        {
+          polls.length > 0
+            ? 'The polls you created or answered from this browser. Only you see this list.'
+            : 'No need to save the links. The polls you create or answer show up here, on the home page, whenever you come back with this browser.'
+        }
+      </p>
+    </div>
+    {
+      polls.length > 0 ? (
+        <ul class="rounded-box bg-base-100 divide-y divide-base-300 min-w-0">
+          {polls.map((poll) => (
+            <li>
+              <a href={`/poll/${poll.id}`} class="block px-6 py-4 rounded-box hover:bg-base-300/50">
+                <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span class="font-display text-xl font-semibold wrap-anywhere">{poll.title}</span>
+                  <span class="text-sm text-base-content/70">
+                    {poll.isOwner ? 'Created by you' : 'Answered by you'}
+                  </span>
+                  {!poll.isActive && <span class="badge badge-sm">Past</span>}
+                  {poll.needsAnswer && (
+                    <span class="badge badge-sm badge-secondary">New dates to answer</span>
+                  )}
+                </span>
+                <span class="mt-1 block text-base-content/80">{standing(poll)}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="rounded-box border-2 border-dashed border-(--line) px-6 py-10 text-center font-hand text-2xl text-secondary">
+          Your first poll will appear here
+        </p>
+      )
+    }
+  </div>
+</section>
