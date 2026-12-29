@@ -1,8 +1,13 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import GodModeView from '../components/GodModeView';
+import { isAdmin } from '../lib/auth';
 
 export const prerender = false;
+
+if (!(await isAdmin(Astro.cookies))) {
+  return Astro.redirect('/god-mode-on/login');
+}
 ---
 
 <Layout title="God Mode - Doodle Polls">

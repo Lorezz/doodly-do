@@ -1,0 +1,77 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { isAdmin, LOGIN_COOLDOWN, requestMagicLink } from '../../lib/auth';
+
+export const prerender = false;
+
+if (await isAdmin(Astro.cookies)) {
+  return Astro.redirect('/god-mode-on');
+}
+
+let result: 'accepted' | 'error' | null = null;
+
+if (Astro.request.method === 'POST') {
+  try {
+    const form = await Astro.request.formData().catch(() => null);
+    requestMagicLink(String(form?.get('email') ?? ''));
+    result = 'accepted';
+  } catch (error) {
+    console.error('[Auth] Login request failed:', error);
+    Astro.response.status = 500;
+    result = 'error';
+  }
+}
+---
+
+<Layout title="Log in - God Mode">
+  <main class="card w-full max-w-md mx-auto bg-base-100 shadow-xl mt-8">
+    <div class="card-body">
+      <h1 class="card-title text-2xl">God Mode</h1>
+      <p class="text-base-content/70">
+        Enter your administrator email to get a login link.
+      </p>
+      {result === 'accepted' && (
+        <div role="status" class="alert alert-success">
+          A login link is on its way. It expires in 15 minutes.
+        </div>
+      )}
+      {result === 'error' && (
+        <div role="alert" class="alert alert-error">
+          Something went wrong. Check the server logs.
+        </div>
+      )}
+      <form method="POST" class="mt-4 space-y-4" data-wait={result === 'accepted' ? LOGIN_COOLDOWN : 0}>
+        <label class="block space-y-2">
+          <span class="font-semibold">Email</span>
+          <input
+            type="email"
+            name="email"
+            required
+            autocomplete="email"
+            class="input input-bordered w-full"
+          />
+        </label>
+        <button type="submit" class="btn btn-primary">Send login link</button>
+      </form>
+    </div>
+  </main>
+</Layout>
+
+<script>
+  // Keeps the button disabled for a while after each submission
+  const form = document.querySelector<HTMLFormElement>('form[data-wait]');
+  const button = form?.querySelector('button');
+  const wait = Number(form?.dataset.wait);
+
+  if (button && wait > 0) {
+    const label = button.textContent;
+    const end = Date.now() + wait * 1000;
+    const tick = () => {
+      const left = Math.ceil((end - Date.now()) / 1000);
+      button.disabled = left > 0;
+      button.textContent = left > 0 ? `${label} (${left}s)` : label;
+      if (left > 0) setTimeout(tick, 250);
+    };
+    tick();
+  }
+</script>

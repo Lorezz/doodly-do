@@ -1,9 +1,12 @@
 import type { APIRoute } from "astro";
+import { isAdmin, unauthorized } from "../../lib/auth";
 import { getRedisClient } from "../../lib/redis";
 import type { Poll } from "../../store/pollStore";
 
-export const GET: APIRoute = async () => {
+export const GET: APIRoute = async ({ cookies }) => {
 	try {
+		if (!(await isAdmin(cookies))) return unauthorized();
+
 		const redis = getRedisClient();
 
 		// Get all poll keys using SCAN pattern

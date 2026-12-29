@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { isAdmin, unauthorized } from '../../../lib/auth';
 import { getRedisClient } from '../../../lib/redis';
 
 export const GET: APIRoute = async ({ params }) => {
@@ -37,8 +38,10 @@ export const GET: APIRoute = async ({ params }) => {
   }
 };
 
-export const DELETE: APIRoute = async ({ params }) => {
+export const DELETE: APIRoute = async ({ params, cookies }) => {
   try {
+    if (!(await isAdmin(cookies))) return unauthorized();
+
     const redis = getRedisClient();
     const { id } = params;
 

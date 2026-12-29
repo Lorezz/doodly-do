@@ -15,6 +15,8 @@ services:
       - REDIS_URL=${REDIS_URL}
       - RESEND_API_KEY=${RESEND_API_KEY}
       - PUBLIC_URL=${PUBLIC_URL}
+      - ADMIN_EMAIL=${ADMIN_EMAIL}
+      - EMAIL_FROM=${EMAIL_FROM:-}
     restart: unless-stopped
     healthcheck:
       test:

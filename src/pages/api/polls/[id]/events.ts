@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { getSecret } from 'astro:env/server';
 import Redis from 'ioredis';
 
 export const GET: APIRoute = async ({ params }) => {
@@ -12,7 +13,7 @@ export const GET: APIRoute = async ({ params }) => {
   }
 
   // Create a dedicated Redis subscriber client
-  const subscriber = new Redis(import.meta.env.REDIS_URL);
+  const subscriber = new Redis(getSecret('REDIS_URL') ?? '');
 
   const stream = new ReadableStream({
     start(controller) {

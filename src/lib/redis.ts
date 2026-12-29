@@ -1,10 +1,11 @@
+import { getSecret } from 'astro:env/server';
 import Redis from 'ioredis';
 
 let redis: Redis | null = null;
 
 export function getRedisClient(): Redis {
   if (!redis) {
-    const redisUrl = import.meta.env.REDIS_URL;
+    const redisUrl = getSecret('REDIS_URL');
 
     if (!redisUrl) {
       throw new Error('REDIS_URL environment variable is not set');

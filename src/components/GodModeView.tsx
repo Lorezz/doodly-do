@@ -21,6 +21,10 @@ export default function GodModeView() {
 		setIsLoading(true);
 		try {
 			const response = await fetch("/api/polls");
+			if (response.status === 401) {
+				window.location.href = "/god-mode-on/login";
+				return;
+			}
 			if (!response.ok) {
 				throw new Error("Failed to fetch polls");
 			}
@@ -54,6 +58,10 @@ export default function GodModeView() {
 			const response = await fetch(`/api/polls/${pollId}`, {
 				method: "DELETE",
 			});
+			if (response.status === 401) {
+				window.location.href = "/god-mode-on/login";
+				return;
+			}
 
 			if (!response.ok) {
 				throw new Error("Failed to delete poll");
@@ -112,13 +120,20 @@ export default function GodModeView() {
 					<p className="text-base-content/70">
 						Manage all polls in the system. Total polls: {polls.length}
 					</p>
-					<button
-						type="button"
-						onClick={fetchPolls}
-						className="btn btn-primary btn-sm w-fit"
-					>
-						Refresh
-					</button>
+					<div className="flex gap-2">
+						<button
+							type="button"
+							onClick={fetchPolls}
+							className="btn btn-primary btn-sm"
+						>
+							Refresh
+						</button>
+						<form method="POST" action="/api/auth/logout">
+							<button type="submit" className="btn btn-ghost btn-sm">
+								Log out
+							</button>
+						</form>
+					</div>
 				</div>
 			</div>
 
