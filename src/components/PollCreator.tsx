@@ -53,11 +53,12 @@ export default function PollCreator() {
           <div className="join w-full mt-4">
             <input
               type="text"
+              aria-label="Poll URL"
               value={getPollUrl()}
               readOnly
               className="input input-bordered join-item flex-1"
             />
-            <button type="button" onClick={copyToClipboard} className="btn btn-success join-item">
+            <button type="button" onClick={copyToClipboard} className="btn btn-accent join-item">
               Copy URL
             </button>
           </div>
