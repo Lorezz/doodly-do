@@ -1,8 +1,8 @@
 import type { APIRoute } from "astro";
-import { reload, setNotificationEmails } from "../../lib/addresses";
+import { reload, setPollEmails } from "../../lib/addresses";
 import { isAdmin, unauthorized } from "../../lib/auth";
 import { rememberPoll } from "../../lib/myPolls";
-import { errorResponse, readNotificationEmails } from "../../lib/polls";
+import { errorResponse, readEmail, readNotificationEmails } from "../../lib/polls";
 import { getRedisClient } from "../../lib/redis";
 import {
 	identifyVisitor,
@@ -80,7 +80,10 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 			);
 		}
 
-		const emails = readNotificationEmails(notificationEmails);
+		const emails = {
+			ownerEmail: readEmail(body.ownerEmail),
+			notificationEmails: readNotificationEmails(notificationEmails),
+		};
 		const visitor = identifyVisitor(cookies);
 		const pollId = crypto.randomUUID();
 		const poll: StoredPoll = {
@@ -97,7 +100,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 		await redis.set(`poll:${pollId}`, JSON.stringify(poll));
 		await rememberPoll(visitor, pollId);
 
-		const results = await setNotificationEmails(poll, emails, visitor);
+		const results = await setPollEmails(poll, emails, visitor);
 		const visiblePoll = await toVisiblePoll(cookies, await reload(pollId));
 		return new Response(JSON.stringify({ id: pollId, poll: visiblePoll, emails: results }), {
 			status: 201,

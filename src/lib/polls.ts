@@ -100,6 +100,14 @@ export function readNotificationEmails(value: unknown): string | undefined {
 	return emails.join("; ") || undefined;
 }
 
+export function readEmail(value: unknown): string | undefined {
+	const email = text(value);
+	if (email && parseEmails(email)[0] !== email) {
+		throw new Refused(400, "Enter one valid email address");
+	}
+	return email;
+}
+
 export interface EntryInput {
 	name: string;
 	availability: Record<string, boolean>;
@@ -113,10 +121,7 @@ export function readEntry(body: Record<string, unknown>): EntryInput {
 	if (!name || !body.availability || typeof body.availability !== "object") {
 		throw new Refused(400, "Name and availability are required");
 	}
-	const email = text(body.email);
-	if (email && parseEmails(email)[0] !== email) {
-		throw new Refused(400, "Enter one valid email address");
-	}
+	const email = readEmail(body.email);
 	return {
 		name,
 		availability: body.availability as Record<string, boolean>,
@@ -148,6 +153,7 @@ export function readPollDetails(body: Record<string, unknown>) {
 	return {
 		title,
 		description: text(body.description) ?? "",
+		ownerEmail: readEmail(body.ownerEmail),
 		notificationEmails: readNotificationEmails(body.notificationEmails),
 		dateOptions: options.map((option) => {
 			const date = text(option?.date);

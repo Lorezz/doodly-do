@@ -26,12 +26,14 @@ export interface Poll {
   participants: Participant[];
   createdAt: string;
   notificationEmails?: string; // Semicolon-separated, only visible to who manages the poll
+  ownerEmail?: string; // Opens the poll to the owner on other browsers, same visibility
+  ownerEmailPending?: boolean; // Its link is still to be opened, same visibility
   pendingNotificationCount?: number; // Links still to be opened, same visibility
   subscriberCount?: number; // Confirmed addresses on the poll, same visibility
   canManage: boolean; // This visitor is the owner or an administrator
 }
 
-export type PollDetails = Pick<Poll, 'title' | 'description' | 'notificationEmails' | 'dateOptions'>;
+export type PollDetails = Pick<Poll, 'title' | 'description' | 'ownerEmail' | 'notificationEmails' | 'dateOptions'>;
 export type Entry = Omit<Participant, 'id' | 'isMine' | 'emailPending'>;
 
 // What happened to the addresses entered: added, waiting for the link, or not usable now

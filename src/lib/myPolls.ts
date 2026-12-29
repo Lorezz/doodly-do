@@ -1,12 +1,21 @@
 import type { AstroCookies } from "astro";
 import type { DateOption } from "../store/pollStore";
 import { peopleAvailable } from "./attendance";
+import { hash } from "./auth";
 import { getRedisClient } from "./redis";
 import { isActive } from "./subscribers";
-import { VISITOR_TTL, visitorHash, type StoredPoll } from "./visitor";
+import {
+	ownedBy,
+	type StoredPoll,
+	VISITOR_TTL,
+	visitorHash,
+} from "./visitor";
 
 // The ids of the polls a browser created or answered
 const listKey = (visitor: string) => `visitor:${visitor}:polls`;
+// The ids of the polls whose owner confirmed an address
+const addressKey = (email: string) =>
+	`address:${hash(email.toLowerCase())}:polls`;
 
 export interface MyPoll {
 	id: string;
@@ -18,13 +27,35 @@ export interface MyPoll {
 	best: { options: DateOption[]; people: number }; // No options until somebody can make it
 }
 
-export async function rememberPoll(visitor: string, pollId: string) {
-	await getRedisClient()
+const remember = (key: string, pollId: string) =>
+	getRedisClient()
 		.multi()
-		.sadd(listKey(visitor), pollId)
-		.expire(listKey(visitor), VISITOR_TTL)
+		.sadd(key, pollId)
+		.expire(key, VISITOR_TTL)
 		.exec();
+
+export const rememberPoll = (visitor: string, pollId: string) =>
+	remember(listKey(visitor), pollId);
+export const rememberAddress = (email: string, pollId: string) =>
+	remember(addressKey(email), pollId);
+
+// Reads the polls of a list, dropping from it the ones that were deleted
+async function readList(key: string): Promise<StoredPoll[]> {
+	const redis = getRedisClient();
+	const ids = await redis.smembers(key);
+	if (ids.length === 0) return [];
+
+	const found = await redis.mget(ids.map((id) => `poll:${id}`));
+	const gone = ids.filter((_, i) => !found[i]);
+	if (gone.length > 0) await redis.srem(key, ...gone);
+	return found.filter((data) => data !== null).map((data) => JSON.parse(data));
 }
+
+// The address may have been changed since, so the polls have the last word
+export const pollsOwnedBy = async (email: string) =>
+	(await readList(addressKey(email))).filter(
+		(poll) => poll.ownerEmail === email,
+	);
 
 function summarize(poll: StoredPoll, visitor: string): MyPoll {
 	const counts = poll.dateOptions.map(({ id }) => peopleAvailable(poll, id));
@@ -33,7 +64,7 @@ function summarize(poll: StoredPoll, visitor: string): MyPoll {
 	return {
 		id: poll.id,
 		title: poll.title,
-		isOwner: poll.ownerHash === visitor,
+		isOwner: ownedBy(poll, visitor),
 		isActive: active,
 		answers: poll.participants.length,
 		needsAnswer:
@@ -58,20 +89,10 @@ export async function listMyPolls(cookies: AstroCookies): Promise<MyPoll[]> {
 	const visitor = visitorHash(cookies);
 	if (!visitor) return [];
 
-	const redis = getRedisClient();
-	const ids = await redis.smembers(listKey(visitor));
-	if (ids.length === 0) return [];
-
-	const found = await redis.mget(ids.map((id) => `poll:${id}`));
-	const gone = ids.filter((_, i) => !found[i]);
-	if (gone.length > 0) await redis.srem(listKey(visitor), ...gone);
-
-	return found
-		.filter((data) => data !== null)
-		.map((data): StoredPoll => JSON.parse(data))
+	return (await readList(listKey(visitor)))
 		.filter(
 			(poll) =>
-				poll.ownerHash === visitor ||
+				ownedBy(poll, visitor) ||
 				poll.participants.some(({ guestHash }) => guestHash === visitor),
 		)
 		.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))

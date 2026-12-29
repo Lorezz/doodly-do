@@ -21,10 +21,13 @@ export interface StoredPoll
 		| "participants"
 		| "canManage"
 		| "pendingNotificationCount"
+		| "ownerEmailPending"
 		| "subscriberCount"
 	> {
 	participants: StoredParticipant[];
 	ownerHash: string;
+	otherOwners?: string[]; // Browsers let in later, through the email
+	pendingOwner?: PendingEmail;
 	pendingNotice?: PendingNotice;
 	pendingNotifications?: PendingEmail[];
 }
@@ -45,12 +48,16 @@ export function identifyVisitor(cookies: AstroCookies): string {
 	return hash(secret);
 }
 
+// Without a cookie there is no visitor, and nothing belongs to nobody
+export const ownedBy = (poll: StoredPoll, visitor?: string) =>
+	!!visitor &&
+	(poll.ownerHash === visitor || !!poll.otherOwners?.includes(visitor));
+
 export async function canManage(
 	cookies: AstroCookies,
 	poll: StoredPoll,
 ): Promise<boolean> {
-	const visitor = visitorHash(cookies);
-	if (visitor && poll.ownerHash === visitor) return true;
+	if (ownedBy(poll, visitorHash(cookies))) return true;
 	return isAdmin(cookies);
 }
 
@@ -80,6 +87,8 @@ export async function toVisiblePoll(
 		dateOptions: poll.dateOptions,
 		createdAt: poll.createdAt,
 		notificationEmails: manager ? poll.notificationEmails : undefined,
+		ownerEmail: manager ? poll.ownerEmail : undefined,
+		ownerEmailPending: manager ? isWaiting(poll.pendingOwner) : undefined,
 		pendingNotificationCount: manager
 			? poll.pendingNotifications?.filter(isWaiting).length
 			: undefined,

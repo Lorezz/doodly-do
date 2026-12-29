@@ -103,7 +103,7 @@ export default function PollCreator() {
             setEmailNote(
               [
                 emails.sent.length > 0 &&
-                  `Open the link we sent to ${emails.sent.join(', ')} to get activity emails.`,
+                  `Open the link we sent to ${emails.sent.join(', ')} to confirm it.`,
                 emails.refused.length > 0 &&
                   `We cannot write to ${emails.refused.join(', ')} now: edit the poll later to try again.`,
               ]

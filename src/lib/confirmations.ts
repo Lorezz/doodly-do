@@ -1,5 +1,6 @@
 import { hash, newToken } from "./auth";
 import { isBlocked, publicUrl, writeTo } from "./mailing";
+import { rememberAddress } from "./myPolls";
 import { escapeHtml } from "./notices";
 import { changePoll, publishUpdate } from "./polls";
 import { getRedisClient } from "./redis";
@@ -18,9 +19,15 @@ const ADDRESS_INTERVAL = 60; // seconds between links to one address
 const ADDRESS_DAILY = 5;
 const TOTAL_HOURLY = 50;
 
-interface Confirmation {
+// What an address was entered for: an entry, or one or both fields of the poll
+export interface AddressUses {
+	participantId?: string;
+	owner?: boolean; // To manage the poll from other browsers
+	notify?: boolean; // To hear about new answers
+}
+
+interface Confirmation extends AddressUses {
 	pollId: string;
-	participantId?: string; // Missing for the notification emails of the poll
 	email: string;
 	visitor: string;
 }
@@ -45,8 +52,9 @@ export async function isTrusted(visitor: string, email: string) {
 	);
 }
 
-async function withinLimits(email: string) {
-	const id = hash(email);
+// Counted by kind of link, so that one does not get in the way of the other
+export async function withinLimits(email: string, kind = "confirm") {
+	const id = `${kind}:${hash(email)}`;
 	return (
 		(await under(1, `email:limit:minute:${id}`, ADDRESS_INTERVAL)) &&
 		(await under(ADDRESS_DAILY, `email:limit:day:${id}`, 24 * 60 * 60)) &&
@@ -54,22 +62,23 @@ async function withinLimits(email: string) {
 	);
 }
 
-// Sends the link that will add an address to an entry or, without one, to the
-// notification emails of the poll. Returns false if we cannot write to it now.
+// Sends the link that will add an address to a poll or to one of its entries.
+// Returns false if we cannot write to it now.
 export async function requestConfirmation(
 	poll: StoredPoll,
 	entered: string,
 	visitor: string,
-	participantId?: string,
+	uses: AddressUses,
 ): Promise<boolean> {
+	const { participantId, owner, notify } = uses;
 	const email = entered.toLowerCase();
 	if ((await isBlocked(email)) || !(await withinLimits(email))) return false;
 
 	const token = newToken();
 	const key = linkKey(token);
 	const confirmation: Confirmation = {
+		...uses,
 		pollId: poll.id,
-		participantId,
 		email,
 		visitor,
 	};
@@ -81,7 +90,9 @@ export async function requestConfirmation(
 			// Replaces the previous link, which stops working
 			const participant = poll.participants.find((p) => p.id === participantId);
 			if (participant) participant.pendingEmail = pending;
-		} else {
+		}
+		if (owner) poll.pendingOwner = pending;
+		if (notify) {
 			poll.pendingNotifications = [...(poll.pendingNotifications ?? []), pending];
 		}
 	});
@@ -89,12 +100,18 @@ export async function requestConfirmation(
 	const url = publicUrl("/confirm-email");
 	url.searchParams.set("token", token);
 	const title = escapeHtml(poll.title.slice(0, 100));
+	const purpose = [
+		owner && "manage it from any device",
+		!(owner && !notify) && "receive updates about it",
+	]
+		.filter(Boolean)
+		.join(" and to ");
 	try {
 		return await writeTo(
 			email,
 			"Confirm your email",
 			`
-    <p>This address was left on the poll "<strong>${title}</strong>" to receive updates about it.</p>
+    <p>This address was left on the poll "<strong>${title}</strong>" to ${purpose}.</p>
     <p><a href="${url.href}">Confirm your email</a></p>
     <p>The link expires in 24 hours. If it was not you, ignore this email: you will not hear from this poll.</p>`,
 		);
@@ -107,6 +124,7 @@ export async function requestConfirmation(
 }
 
 function forgetLink(poll: StoredPoll, link: string) {
+	if (poll.pendingOwner?.link === link) delete poll.pendingOwner;
 	poll.pendingNotifications = poll.pendingNotifications?.filter(
 		(pending) => pending.link !== link,
 	);
@@ -127,7 +145,7 @@ export async function readConfirmation(
 export async function confirmEmail(token: string): Promise<StoredPoll | null> {
 	const confirmation = await readConfirmation(token);
 	if (!confirmation) return null;
-	const { pollId, participantId, email, visitor } = confirmation;
+	const { pollId, participantId, owner, notify, email, visitor } = confirmation;
 	const link = linkKey(token);
 
 	const redis = getRedisClient();
@@ -135,27 +153,32 @@ export async function confirmEmail(token: string): Promise<StoredPoll | null> {
 
 	let done = false;
 	const poll = await changePoll(pollId, (poll) => {
-		const participant = poll.participants.find((p) => p.id === participantId);
-		const waiting = participantId
-			? participant?.pendingEmail?.link === link
-			: poll.pendingNotifications?.some((pending) => pending.link === link);
-		const current = participantId
-			? participant?.email
-			: poll.notificationEmails;
-
-		if (waiting) {
-			if (participant) {
-				participant.email = email;
-			} else if (!hasAddress(current, email)) {
-				poll.notificationEmails = [...parseEmails(current), email].join("; ");
-			}
-			forgetLink(poll, link);
+		if (participantId) {
+			const participant = poll.participants.find((p) => p.id === participantId);
+			if (participant?.pendingEmail?.link === link) participant.email = email;
+			done = participant?.email === email;
 		}
-		done = waiting || hasAddress(current, email);
+		if (owner && poll.pendingOwner?.link === link) poll.ownerEmail = email;
+		if (
+			poll.pendingNotifications?.some((pending) => pending.link === link) &&
+			!hasAddress(poll.notificationEmails, email)
+		) {
+			poll.notificationEmails = [
+				...parseEmails(poll.notificationEmails),
+				email,
+			].join("; ");
+		}
+		if (!participantId) {
+			done =
+				(!!owner && poll.ownerEmail === email) ||
+				(!!notify && hasAddress(poll.notificationEmails, email));
+		}
+		forgetLink(poll, link);
 	});
 	if (!done) return null;
 
 	await redis.set(trustKey(visitor, email), "1", "EX", TRUST_TTL);
+	if (owner) await rememberAddress(email, pollId);
 	await publishUpdate(pollId, "email_confirmed");
 	return poll;
 }

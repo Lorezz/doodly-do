@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { reload, setNotificationEmails } from '../../../lib/addresses';
+import { reload, setPollEmails } from '../../../lib/addresses';
 import { unauthorized } from '../../../lib/auth';
 import { deletePoll, sendCancellation } from '../../../lib/cancellations';
 import { editWithNotice } from '../../../lib/notices';
@@ -66,11 +66,7 @@ export const PATCH: APIRoute = async ({ params, request, cookies }) => {
 
     await publishUpdate(poll.id, 'poll_updated');
 
-    const emails = await setNotificationEmails(
-      poll,
-      details.notificationEmails,
-      identifyVisitor(cookies)
-    );
+    const emails = await setPollEmails(poll, details, identifyVisitor(cookies));
     return json({ poll: await toVisiblePoll(cookies, await reload(poll.id)), emails });
   } catch (error) {
     return errorResponse(error, 'Failed to update poll');

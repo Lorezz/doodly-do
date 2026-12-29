@@ -359,6 +359,11 @@ export default function PollView({ pollId }: PollViewProps) {
               {poll.description && (
                 <p className="text-base-content/80 wrap-anywhere">{poll.description}</p>
               )}
+              {poll.ownerEmailPending && (
+                <p className="text-sm text-base-content/80">
+                  Your email is waiting to be confirmed: open the link we sent you, within 24 hours.
+                </p>
+              )}
               {!!poll.pendingNotificationCount && (
                 <p className="text-sm text-base-content/80">
                   Notification emails waiting to be confirmed: {poll.pendingNotificationCount}. Each one is

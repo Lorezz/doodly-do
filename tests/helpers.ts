@@ -137,8 +137,10 @@ export const deleteParticipant = (
 export async function removeTestPolls() {
 	await forgetAddresses();
 	resend.confirmations = [];
-	const lists = await getRedisClient().keys("visitor:*");
-	if (lists.length > 0) await getRedisClient().del(...lists);
+	for (const pattern of ["visitor:*", "address:*"]) {
+		const lists = await getRedisClient().keys(pattern);
+		if (lists.length > 0) await getRedisClient().del(...lists);
+	}
 	for (const id of createdPolls.splice(0)) {
 		await getRedisClient().del(`poll:${id}`, `poll:${id}:activity`);
 	}

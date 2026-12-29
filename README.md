@@ -31,9 +31,11 @@ they are free, and the best option is there for all to see. No sign-up needed.
   pick.
 - **Keep track of your polls.** The home page lists the polls you created or answered,
   with the best date so far, and tells you when new dates need your answer.
-- **Same browser.** With no accounts, you are recognized by the browser you used. From
-  another device, or after clearing your cookies, you can no longer change what you added, and
-  your list starts empty.
-- **Your email stays private.** An address left while voting is only visible to you and
-  to those who manage the poll.
+- **Other devices.** With no accounts, you are recognized by the browser you used. To manage
+  a poll from another device, or after clearing your cookies, leave your email when you create
+  it and confirm it. "Find the polls you created" on the home page then sends you a link that
+  works once, for 15 minutes. Without it, only the first browser can manage the poll. Your
+  answers can only be changed from the browser you used.
+- **Your email stays private.** An address left on a poll is only visible to you and to those
+  who manage the poll.
 - **Automatic cleanup.** Polls are deleted 30 days after their last date.

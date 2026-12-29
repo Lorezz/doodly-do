@@ -23,6 +23,7 @@ const emptyOption = (): TempDateOption => ({
 export default function PollForm({ initial, submitLabel, onSubmit, onCancel }: PollFormProps) {
   const [title, setTitle] = useState(initial?.title ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
+  const [ownerEmail, setOwnerEmail] = useState(initial?.ownerEmail ?? '');
   const [notificationEmails, setNotificationEmails] = useState(initial?.notificationEmails ?? '');
   const [dateOptions, setDateOptions] = useState<TempDateOption[]>(
     initial?.dateOptions.map((option) => ({
@@ -68,6 +69,7 @@ export default function PollForm({ initial, submitLabel, onSubmit, onCancel }: P
       await onSubmit({
         title: title.trim(),
         description: description.trim(),
+        ownerEmail: ownerEmail.trim() || undefined,
         notificationEmails: notificationEmails.trim() || undefined,
         dateOptions: dateOptions.map((option) => ({
           id: option.id ?? crypto.randomUUID(),
@@ -114,6 +116,26 @@ export default function PollForm({ initial, submitLabel, onSubmit, onCancel }: P
       </div>
 
       <div className="form-control">
+        <label className="label" htmlFor="ownerEmail">
+          <span className="label-text font-semibold">Your Email (optional)</span>
+        </label>
+        <input
+          type="email"
+          id="ownerEmail"
+          value={ownerEmail}
+          onChange={(e) => setOwnerEmail(e.target.value)}
+          placeholder="you@example.com"
+          autoComplete="email"
+          className="input input-bordered w-full"
+        />
+        <div className="label">
+          <span className="label-text-alt whitespace-normal">
+            To manage the poll from other devices too. Without it, only this browser can.
+          </span>
+        </div>
+      </div>
+
+      <div className="form-control">
         <label className="label" htmlFor="notificationEmails">
           <span className="label-text font-semibold">Notification Emails (optional)</span>
         </label>
@@ -126,7 +148,7 @@ export default function PollForm({ initial, submitLabel, onSubmit, onCancel }: P
           className="input input-bordered w-full"
         />
         <div className="label">
-          <span className="label-text-alt whitespace-normal">Separate multiple emails with semicolons (;). Each one gets a link to confirm it.</span>
+          <span className="label-text-alt whitespace-normal">Who hears about new answers. Separate multiple emails with semicolons (;). Each one gets a link to confirm it.</span>
         </div>
       </div>
 

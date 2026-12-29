@@ -14,6 +14,7 @@ interface Addresses {
 	notificationEmails?: string;
 	participants: { email?: string; pendingEmail?: PendingEmail }[];
 	pendingNotifications?: PendingEmail[];
+	pendingOwner?: PendingEmail;
 }
 
 export const parseEmails = (emails = "") =>
@@ -42,6 +43,7 @@ export const hasAddress = (emails: string | undefined, address: string) =>
 export function forgetExpiredLinks(poll: Addresses) {
 	const waiting = ({ expires }: PendingEmail) => expires > Date.now();
 	poll.pendingNotifications = poll.pendingNotifications?.filter(waiting);
+	if (poll.pendingOwner && !waiting(poll.pendingOwner)) delete poll.pendingOwner;
 	for (const participant of poll.participants) {
 		if (participant.pendingEmail && !waiting(participant.pendingEmail)) {
 			delete participant.pendingEmail;

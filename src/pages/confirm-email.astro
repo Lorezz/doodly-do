@@ -26,18 +26,26 @@ Astro.response.headers.set('Referrer-Policy', 'same-origin');
       <h1 class="card-title text-2xl">Confirm your email</h1>
       {failed ? (
         <div role="alert" class="alert alert-error">
-          This link is invalid or expired. To get a new one, edit your answer and add your email again.
+          This link is invalid or expired. To get a new one, edit your poll or answer and add your email again.
         </div>
       ) : poll ? (
         <>
           <div role="status" class="alert alert-success">
-            Done! We will write to {confirmation?.email} about "{poll.title}".
+            {confirmation?.owner
+              ? `Done! With ${confirmation.email} you can now find "${poll.title}" from any device.`
+              : `Done! We will write to ${confirmation?.email} about "${poll.title}".`}
           </div>
           <a href={`/poll/${poll.id}`} class="btn btn-primary mt-4">Open the poll</a>
         </>
       ) : (
         <>
-          <p>Receive updates about the poll at <strong>{confirmation?.email}</strong>?</p>
+          <p>
+            {confirmation?.owner && 'Manage the poll from any device'}
+            {confirmation?.owner && confirmation.notify && ' and receive'}
+            {!confirmation?.owner && 'Receive'}
+            {(!confirmation?.owner || confirmation.notify) && ' updates about it'}
+            {' '}with <strong>{confirmation?.email}</strong>?
+          </p>
           <form method="POST" class="card-actions mt-4">
             <button type="submit" class="btn btn-primary">Confirm</button>
           </form>

@@ -29,6 +29,10 @@ const standing = ({ answers, best, isActive }: MyPoll) => {
             : 'No need to save the links. The polls you create or answer show up here, on the home page, whenever you come back with this browser.'
         }
       </p>
+      <p class="mt-4">
+        On another device?{' '}
+        <a href="/my-polls" class="link text-primary-ink">Find the polls you created</a>
+      </p>
     </div>
     {
       polls.length > 0 ? (

@@ -1,0 +1,103 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { clientIp } from '../lib/auth';
+import { readRecovery, recover, requestRecovery } from '../lib/recovery';
+import { identifyVisitor } from '../lib/visitor';
+
+export const prerender = false;
+
+// Opening the link only shows a button: mail scanners that prefetch links
+// would otherwise use it up before the person does.
+const token = Astro.url.searchParams.get('token') ?? '';
+const isPost = Astro.request.method === 'POST';
+let result: 'asked' | 'blocked' | 'found' | 'invalid' | 'error' | null = null;
+let count = 0;
+
+try {
+  if (token) {
+    if (!(await readRecovery(token))) {
+      result = 'invalid';
+    } else if (isPost) {
+      const found = await recover(token, identifyVisitor(Astro.cookies));
+      result = found === null ? 'invalid' : 'found';
+      count = found ?? 0;
+    }
+  } else if (isPost) {
+    const form = await Astro.request.formData().catch(() => null);
+    const accepted = await requestRecovery(
+      String(form?.get('email') ?? ''),
+      clientIp(Astro.request, Astro.clientAddress),
+    );
+    result = accepted ? 'asked' : 'blocked';
+  }
+} catch (error) {
+  console.error('[Recovery] Failed:', error);
+  result = 'error';
+}
+
+if (result === 'invalid') Astro.response.status = 400;
+if (result === 'blocked') Astro.response.status = 429;
+if (result === 'error') Astro.response.status = 500;
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'same-origin');
+---
+
+<Layout title="Find your polls">
+  <main class="card w-full max-w-md mx-auto bg-base-100 shadow-xl mt-8">
+    <div class="card-body">
+      <h1 class="card-title text-2xl">Find your polls</h1>
+      {result === 'found' ? (
+        <>
+          <div role="status" class="alert alert-success">
+            {count === 0
+              ? 'Your email does not manage any poll anymore.'
+              : `Done! ${count === 1 ? '1 poll is' : `${count} polls are`} now in the list on the home page.`}
+          </div>
+          <a href="/" class="btn btn-primary mt-4">Go to the home page</a>
+        </>
+      ) : token && !result ? (
+        <>
+          <p>
+            Manage your polls from this browser too? Only do it on a device you trust.
+          </p>
+          <form method="POST" class="card-actions mt-4">
+            <button type="submit" class="btn btn-primary">Use this browser</button>
+          </form>
+        </>
+      ) : (
+        <>
+          <p>
+            On a new device, or cleared your cookies? Enter the email you confirmed when you created
+            a poll, and we will send you a link.
+          </p>
+          {result === 'asked' && (
+            <div role="status" class="alert alert-success">
+              If this email manages a poll, a link is on its way. It expires in 15 minutes. Nothing
+              arrives if you chose to stop our emails.
+            </div>
+          )}
+          {result === 'blocked' && (
+            <div role="alert" class="alert alert-warning">
+              Too many requests. Wait a few seconds and try again.
+            </div>
+          )}
+          {result === 'invalid' && (
+            <div role="alert" class="alert alert-error">
+              This link is invalid, expired or already used. Ask for a new one here.
+            </div>
+          )}
+          {result === 'error' && (
+            <div role="alert" class="alert alert-error">Something went wrong. Try again later.</div>
+          )}
+          <form method="POST" action="/my-polls" class="mt-4 space-y-4">
+            <label class="block space-y-2">
+              <span class="font-semibold">Email</span>
+              <input type="email" name="email" required autocomplete="email" class="input w-full" />
+            </label>
+            <button type="submit" class="btn btn-primary">Send me a link</button>
+          </form>
+        </>
+      )}
+    </div>
+  </main>
+</Layout>
