@@ -12,11 +12,11 @@ const SESSION_TTL = 7 * 24 * 60 * 60; // 7 days
 const COOLDOWN_KEY = "admin:login-cooldown";
 
 // Only hashes are stored, so reading Redis does not give usable tokens
-const hash = (token: string) =>
+export const hash = (token: string) =>
 	createHash("sha256").update(token).digest("hex");
 const loginKey = (token: string) => `admin:login:${hash(token)}`;
 const sessionKey = (token: string) => `admin:session:${hash(token)}`;
-const newToken = () => randomBytes(32).toString("base64url");
+export const newToken = () => randomBytes(32).toString("base64url");
 
 function requireSecret(name: string): string {
 	const value = getSecret(name);
@@ -26,11 +26,11 @@ function requireSecret(name: string): string {
 	return value;
 }
 
-const cookieOptions = () => ({
+export const cookieOptions = () => ({
 	path: "/",
 	httpOnly: true,
 	sameSite: "lax" as const,
-	secure: requireSecret("PUBLIC_URL").startsWith("https://"),
+	secure: (getSecret("PUBLIC_URL") ?? "").startsWith("https://"),
 });
 
 // ADMIN_EMAIL holds one address, or several separated by commas

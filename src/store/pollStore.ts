@@ -11,10 +11,10 @@ export interface Participant {
   id: string;
   name: string;
   availability: Record<string, boolean>; // dateOptionId -> isAvailable
-  guestId: string; // Cookie-based guest identifier
   numPersons?: number; // Number of people (defaults to 1)
   note?: string; // Small note from participant
-  email?: string; // Email address (semicolon-separated)
+  email?: string; // Only visible to who entered it and to who manages the poll
+  isMine: boolean; // Added from this browser
 }
 
 export interface Poll {
@@ -24,17 +24,19 @@ export interface Poll {
   dateOptions: DateOption[];
   participants: Participant[];
   createdAt: string;
-  notificationEmails?: string; // Semicolon-separated email addresses
+  notificationEmails?: string; // Semicolon-separated, only visible to who manages the poll
+  canManage: boolean; // This visitor is the owner or an administrator
 }
 
 interface PollStore {
   polls: Record<string, Poll>;
   loading: boolean;
   error: string | null;
-  createPoll: (poll: Omit<Poll, 'id' | 'participants' | 'createdAt'>) => Promise<string>;
+  createPoll: (poll: Omit<Poll, 'id' | 'participants' | 'createdAt' | 'canManage'>) => Promise<string>;
   getPoll: (id: string, forceRefresh?: boolean) => Promise<Poll | null>;
-  addParticipant: (pollId: string, participant: Omit<Participant, 'id'>) => Promise<void>;
-  deleteParticipant: (pollId: string, participantId: string, guestId: string) => Promise<void>;
+  addParticipant: (pollId: string, participant: Omit<Participant, 'id' | 'isMine'>) => Promise<void>;
+  deleteParticipant: (pollId: string, participantId: string) => Promise<void>;
+  deletePoll: (pollId: string) => Promise<void>;
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
 }
@@ -156,16 +158,12 @@ export const usePollStore = create<PollStore>((set, get) => ({
     }
   },
 
-  deleteParticipant: async (pollId, participantId, guestId) => {
+  deleteParticipant: async (pollId, participantId) => {
     set({ loading: true, error: null });
 
     try {
       const response = await fetch(`/api/polls/${pollId}/participants/${participantId}`, {
         method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ guestId }),
       });
 
       if (!response.ok) {
@@ -187,5 +185,19 @@ export const usePollStore = create<PollStore>((set, get) => ({
       set({ error: errorMessage, loading: false });
       throw error;
     }
+  },
+
+  deletePoll: async (pollId) => {
+    const response = await fetch(`/api/polls/${pollId}`, { method: 'DELETE' });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Failed to delete poll');
+    }
+
+    set((state) => {
+      const { [pollId]: _deleted, ...polls } = state.polls;
+      return { polls };
+    });
   },
 }));

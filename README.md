@@ -1,46 +1,30 @@
-# Astro Starter Kit: Basics
+# Doodly-Do
 
-```sh
-bun create astro@latest -- --template basics
-```
+Find a date that works for everyone, without endless message threads.
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+Doodly-Do is a small scheduling tool for dinners, trips, meetings or anything else
+that needs a group to agree on a day. You suggest some dates, your friends say when
+they are free, and the best option is there for all to see. No sign-up needed.
 
-## 🚀 Project Structure
+## How it works
 
-Inside of your Astro project, you'll see the following folders and files:
+1. **Create a poll.** Give it a title and a description, then add the dates you have
+   in mind, each with an optional time and place.
+2. **Share the link.** Copy it and send it to the group. Anyone with the link can take
+   part.
+3. **Everyone votes.** People enter their name and tick the dates that suit them. They
+   can also say how many are coming, or leave a note.
+4. **Pick the date.** A table shows who is available and when, with a count for each
+   date. It updates live as people answer.
 
-```text
-/
-├── public/
-│   └── favicon.svg
-├── src
-│   ├── assets
-│   │   └── astro.svg
-│   ├── components
-│   │   └── Welcome.astro
-│   ├── layouts
-│   │   └── Layout.astro
-│   └── pages
-│       └── index.astro
-└── package.json
-```
+## Good to know
 
-To learn more about the folder structure of an Astro project, refer to [our guide on project structure](https://docs.astro.build/en/basics/project-structure/).
-
-## 🧞 Commands
-
-All commands are run from the root of the project, from a terminal:
-
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `bun install`             | Installs dependencies                            |
-| `bun dev`             | Starts local dev server at `localhost:4321`      |
-| `bun build`           | Build your production site to `./dist/`          |
-| `bun preview`         | Preview your build locally, before deploying     |
-| `bun astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `bun astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+- **Email updates.** Leave one or more addresses when you create the poll to hear about
+  new activity, at most once an hour.
+- **Changing your mind.** You can delete your own entry and vote again. If you created
+  the poll, you can also delete the whole poll or any entry in it.
+- **Same browser.** With no accounts, you are recognized by the browser you used. From
+  another device, or after clearing your cookies, you can no longer delete what you added.
+- **Your email stays private.** An address left while voting is only visible to you and
+  to those who manage the poll.
+- **Automatic cleanup.** Polls are deleted 30 days after their last date.

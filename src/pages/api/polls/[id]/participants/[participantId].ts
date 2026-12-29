@@ -1,9 +1,9 @@
 import type { APIRoute } from 'astro';
 import { getRedisClient } from '../../../../../lib/redis';
 import { trackPollActivity } from '../../../../../lib/scheduler';
-import type { Poll } from '../../../../../store/pollStore';
+import { canManage, isMine, toVisiblePoll, type StoredPoll } from '../../../../../lib/visitor';
 
-export const DELETE: APIRoute = async ({ params, request }) => {
+export const DELETE: APIRoute = async ({ params, cookies }) => {
   try {
     const redis = getRedisClient();
     const { id, participantId } = params;
@@ -11,16 +11,6 @@ export const DELETE: APIRoute = async ({ params, request }) => {
     if (!id || !participantId) {
       return new Response(
         JSON.stringify({ error: 'Poll ID and Participant ID are required' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    const body = await request.json();
-    const { guestId } = body;
-
-    if (!guestId) {
-      return new Response(
-        JSON.stringify({ error: 'Guest ID is required' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -35,7 +25,7 @@ export const DELETE: APIRoute = async ({ params, request }) => {
       );
     }
 
-    const poll: Poll = JSON.parse(pollData);
+    const poll: StoredPoll = JSON.parse(pollData);
 
     // Find the participant
     const participantIndex = poll.participants.findIndex(
@@ -51,10 +41,10 @@ export const DELETE: APIRoute = async ({ params, request }) => {
 
     const participant = poll.participants[participantIndex];
 
-    // Verify that the guestId matches
-    if (participant.guestId !== guestId) {
+    // Only who added the entry, the poll owner or an administrator
+    if (!isMine(cookies, participant) && !(await canManage(cookies, poll))) {
       return new Response(
-        JSON.stringify({ error: 'Unauthorized: You can only delete your own entries' }),
+        JSON.stringify({ error: 'You can only delete your own entries' }),
         { status: 403, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -78,7 +68,7 @@ export const DELETE: APIRoute = async ({ params, request }) => {
     // Track activity for notifications
     await trackPollActivity(id);
 
-    return new Response(JSON.stringify({ poll }), {
+    return new Response(JSON.stringify({ poll: await toVisiblePoll(cookies, poll) }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     });

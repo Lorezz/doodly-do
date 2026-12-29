@@ -1,9 +1,14 @@
 import type { APIRoute } from 'astro';
 import { getRedisClient } from '../../../../lib/redis';
 import { trackPollActivity } from '../../../../lib/scheduler';
-import type { Poll, Participant } from '../../../../store/pollStore';
+import {
+  identifyVisitor,
+  toVisiblePoll,
+  type StoredParticipant,
+  type StoredPoll,
+} from '../../../../lib/visitor';
 
-export const POST: APIRoute = async ({ params, request }) => {
+export const POST: APIRoute = async ({ params, request, cookies }) => {
   try {
     const redis = getRedisClient();
     const { id } = params;
@@ -16,11 +21,11 @@ export const POST: APIRoute = async ({ params, request }) => {
     }
 
     const body = await request.json();
-    const { name, availability, guestId, numPersons, note, email } = body;
+    const { name, availability, numPersons, note, email } = body;
 
-    if (!name || !availability || !guestId) {
+    if (!name || !availability) {
       return new Response(
-        JSON.stringify({ error: 'Name, availability, and guestId are required' }),
+        JSON.stringify({ error: 'Name and availability are required' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -35,15 +40,15 @@ export const POST: APIRoute = async ({ params, request }) => {
       );
     }
 
-    const poll: Poll = JSON.parse(pollData);
+    const poll: StoredPoll = JSON.parse(pollData);
 
     // Create new participant
     const participantId = crypto.randomUUID();
-    const newParticipant: Participant = {
+    const newParticipant: StoredParticipant = {
       id: participantId,
       name,
       availability,
-      guestId,
+      guestHash: identifyVisitor(cookies),
       numPersons: numPersons || 1,
       note: note || undefined,
       email: email || undefined,
@@ -68,7 +73,9 @@ export const POST: APIRoute = async ({ params, request }) => {
     // Track activity for notifications
     await trackPollActivity(id);
 
-    return new Response(JSON.stringify({ participant: newParticipant, poll }), {
+    const visiblePoll = await toVisiblePoll(cookies, poll);
+    const participant = visiblePoll.participants.find((p) => p.id === participantId);
+    return new Response(JSON.stringify({ participant, poll: visiblePoll }), {
       status: 201,
       headers: { 'Content-Type': 'application/json' },
     });

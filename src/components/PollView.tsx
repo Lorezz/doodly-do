@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import Cookies from 'js-cookie';
-import { usePollStore, type Poll } from '../store/pollStore';
+import { usePollStore, type Participant, type Poll } from '../store/pollStore';
 
 interface PollViewProps {
   pollId: string;
@@ -10,6 +9,7 @@ export default function PollView({ pollId }: PollViewProps) {
   const getPoll = usePollStore((state) => state.getPoll);
   const addParticipant = usePollStore((state) => state.addParticipant);
   const deleteParticipant = usePollStore((state) => state.deleteParticipant);
+  const deletePoll = usePollStore((state) => state.deletePoll);
   const loading = usePollStore((state) => state.loading);
 
   const [poll, setPoll] = useState<Poll | null>(null);
@@ -22,20 +22,6 @@ export default function PollView({ pollId }: PollViewProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [updateNotification, setUpdateNotification] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
-  const [guestId, setGuestId] = useState<string>('');
-
-  // Initialize or retrieve guest ID from cookie
-  useEffect(() => {
-    const cookieName = 'dodlydo-guest';
-    let existingGuestId = Cookies.get(cookieName);
-
-    if (!existingGuestId) {
-      existingGuestId = crypto.randomUUID();
-      Cookies.set(cookieName, existingGuestId, { expires: 365 }); // 1 year
-    }
-
-    setGuestId(existingGuestId);
-  }, []);
 
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
     setToast({ message, type });
@@ -157,7 +143,6 @@ export default function PollView({ pollId }: PollViewProps) {
       await addParticipant(pollId, {
         name: participantName.trim(),
         availability,
-        guestId,
         numPersons: numPersons || 1,
         note: note.trim() || undefined,
         email: email.trim() || undefined,
@@ -188,15 +173,28 @@ export default function PollView({ pollId }: PollViewProps) {
     }
   };
 
-  const handleDelete = async (participantId: string) => {
+  const handleDeletePoll = async () => {
+    if (!confirm('Delete this poll and all its entries? This cannot be undone.')) return;
+
     try {
-      await deleteParticipant(pollId, participantId, guestId);
+      await deletePoll(pollId);
+      window.location.href = '/';
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Failed to delete poll', 'error');
+    }
+  };
+
+  const handleDelete = async (participant: Participant) => {
+    if (!participant.isMine && !confirm(`Delete the entry of ${participant.name}?`)) return;
+
+    try {
+      await deleteParticipant(pollId, participant.id);
 
       // Refresh poll data with forceRefresh
       const updatedPoll = await getPoll(pollId, true);
       setPoll(updatedPoll);
 
-      showToast('Your entry has been deleted', 'success');
+      showToast('Entry deleted', 'success');
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Failed to delete entry', 'error');
     }
@@ -344,12 +342,12 @@ export default function PollView({ pollId }: PollViewProps) {
                         </td>
                       ))}
                       <td className="text-center">
-                        {participant.guestId === guestId && (
+                        {(participant.isMine || poll.canManage) && (
                           <button
                             type="button"
-                            onClick={() => handleDelete(participant.id)}
+                            onClick={() => handleDelete(participant)}
                             className="btn btn-error btn-sm"
-                            title="Delete your entry"
+                            title="Delete entry"
                           >
                             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <title>Delete</title>
@@ -468,8 +466,8 @@ export default function PollView({ pollId }: PollViewProps) {
         </div>
       </div>
 
-      {/* Share Button */}
-      <div className="flex justify-center">
+      {/* Share and delete buttons */}
+      <div className="flex justify-center gap-4">
         <button
           type="button"
           onClick={() => {
@@ -485,6 +483,11 @@ export default function PollView({ pollId }: PollViewProps) {
           </svg>
           Share Poll
         </button>
+        {poll.canManage && (
+          <button type="button" onClick={handleDeletePoll} className="btn btn-outline btn-error">
+            Delete Poll
+          </button>
+        )}
       </div>
     </div>
   );

@@ -1,6 +1,11 @@
 import type { APIRoute } from "astro";
 import { isAdmin, unauthorized } from "../../lib/auth";
 import { getRedisClient } from "../../lib/redis";
+import {
+	identifyVisitor,
+	toVisiblePoll,
+	type StoredPoll,
+} from "../../lib/visitor";
 import type { Poll } from "../../store/pollStore";
 
 export const GET: APIRoute = async ({ cookies }) => {
@@ -35,7 +40,7 @@ export const GET: APIRoute = async ({ cookies }) => {
 		for (const key of pollKeys) {
 			const pollData = await redis.get(key);
 			if (pollData) {
-				polls.push(JSON.parse(pollData));
+				polls.push(await toVisiblePoll(cookies, JSON.parse(pollData)));
 			}
 		}
 
@@ -58,7 +63,7 @@ export const GET: APIRoute = async ({ cookies }) => {
 	}
 };
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, cookies }) => {
 	try {
 		const redis = getRedisClient();
 		const body = await request.json();
@@ -73,7 +78,7 @@ export const POST: APIRoute = async ({ request }) => {
 		}
 
 		const pollId = crypto.randomUUID();
-		const poll: Poll = {
+		const poll: StoredPoll = {
 			id: pollId,
 			title,
 			description: description || "",
@@ -81,12 +86,14 @@ export const POST: APIRoute = async ({ request }) => {
 			participants: [],
 			createdAt: new Date().toISOString(),
 			notificationEmails: notificationEmails || undefined,
+			ownerHash: identifyVisitor(cookies),
 		};
 
 		// Save poll to Redis with key pattern: poll:{id}
 		await redis.set(`poll:${pollId}`, JSON.stringify(poll));
 
-		return new Response(JSON.stringify({ id: pollId, poll }), {
+		const visiblePoll = await toVisiblePoll(cookies, poll);
+		return new Response(JSON.stringify({ id: pollId, poll: visiblePoll }), {
 			status: 201,
 			headers: { "Content-Type": "application/json" },
 		});

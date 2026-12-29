@@ -31,6 +31,7 @@ process.env.REDIS_URL =
 process.env.RESEND_BASE_URL = server.url.origin;
 process.env.RESEND_API_KEY = "re_test";
 process.env.EMAIL_FROM = "Test <test@example.test>";
+process.env.ADMIN_EMAIL = "admin@example.test";
 process.env.PUBLIC_URL = "http://app.test";
 
 // Provided by Astro at build time, so it does not exist here

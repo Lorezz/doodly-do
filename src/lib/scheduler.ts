@@ -1,7 +1,7 @@
 import cron from "node-cron";
 import { getRedisClient } from "./redis";
 import sendMail from "./email";
-import type { Poll } from "../store/pollStore";
+import type { StoredPoll } from "./visitor";
 // import { config } from "dotenv";
 // config();
 
@@ -9,7 +9,7 @@ const RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 // A poll is over after its last proposed date, or after its creation if that is
 // later (dates in the past, or not readable)
-function pollEnd(poll: Poll): number {
+function pollEnd(poll: StoredPoll): number {
 	const dates = poll.dateOptions
 		.map((option) => Date.parse(option.date))
 		.filter((time) => !Number.isNaN(time));
@@ -50,7 +50,7 @@ export async function cleanupOldPolls() {
 		for (const key of pollKeys) {
 			const pollData = await redis.get(key);
 			if (pollData) {
-				const poll: Poll = JSON.parse(pollData);
+				const poll: StoredPoll = JSON.parse(pollData);
 
 				if (pollEnd(poll) < oldestAllowed) {
 					// Delete poll and its activity tracking
@@ -104,7 +104,7 @@ export async function sendActivityNotifications() {
 			const pollData = await redis.get(key);
 			if (!pollData) continue;
 
-			const poll: Poll = JSON.parse(pollData);
+			const poll: StoredPoll = JSON.parse(pollData);
 
 			// Skip if no notification emails
 			if (!poll.notificationEmails) continue;

@@ -1,8 +1,9 @@
 import type { APIRoute } from 'astro';
-import { isAdmin, unauthorized } from '../../../lib/auth';
+import { unauthorized } from '../../../lib/auth';
 import { getRedisClient } from '../../../lib/redis';
+import { canManage, toVisiblePoll } from '../../../lib/visitor';
 
-export const GET: APIRoute = async ({ params }) => {
+export const GET: APIRoute = async ({ params, cookies }) => {
   try {
     const redis = getRedisClient();
     const { id } = params;
@@ -23,11 +24,12 @@ export const GET: APIRoute = async ({ params }) => {
       );
     }
 
-    const poll = JSON.parse(pollData);
+    const poll = await toVisiblePoll(cookies, JSON.parse(pollData));
 
     return new Response(JSON.stringify(poll), {
       status: 200,
-      headers: { 'Content-Type': 'application/json' },
+      // The content depends on who asks
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' },
     });
   } catch (error) {
     console.error('Error fetching poll:', error);
@@ -40,8 +42,6 @@ export const GET: APIRoute = async ({ params }) => {
 
 export const DELETE: APIRoute = async ({ params, cookies }) => {
   try {
-    if (!(await isAdmin(cookies))) return unauthorized();
-
     const redis = getRedisClient();
     const { id } = params;
 
@@ -62,8 +62,10 @@ export const DELETE: APIRoute = async ({ params, cookies }) => {
       );
     }
 
-    // Delete the poll
-    await redis.del(`poll:${id}`);
+    if (!(await canManage(cookies, JSON.parse(pollData)))) return unauthorized();
+
+    // Delete the poll and its activity tracking
+    await redis.del(`poll:${id}`, `poll:${id}:activity`);
 
     return new Response(
       JSON.stringify({ message: 'Poll deleted successfully' }),
