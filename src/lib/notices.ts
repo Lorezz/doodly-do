@@ -2,6 +2,7 @@ import { getSecret } from "astro:env/server";
 import type { DateOption } from "../store/pollStore";
 import { deliverMail } from "./email";
 import { changePoll } from "./polls";
+import { parseEmails } from "./subscribers";
 import type { StoredParticipant, StoredPoll } from "./visitor";
 
 type PollDetails = Pick<StoredPoll, "title" | "description" | "dateOptions">;
@@ -17,12 +18,6 @@ const MAX_FAILURES = 3;
 
 export const escapeHtml = (value: string) =>
 	value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
-
-export const parseEmails = (emails = "") =>
-	emails
-		.split(";")
-		.map((email) => email.trim())
-		.filter((email) => /^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(email));
 
 const detailsOf = (poll: PollDetails): PollDetails => ({
 	title: poll.title,
@@ -54,7 +49,7 @@ export function skipNotice(poll: StoredPoll, participantId: string) {
 	);
 }
 
-function describeOption({ date, time, location }: DateOption): string {
+export function describeOption({ date, time, location }: DateOption): string {
 	const day = new Date(date).toLocaleDateString("en-US", {
 		weekday: "short",
 		month: "short",

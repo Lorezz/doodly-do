@@ -41,7 +41,7 @@ interface PollStore {
   deleteParticipant: (pollId: string, participantId: string) => Promise<void>;
   updateParticipant: (pollId: string, participantId: string, entry: Entry) => Promise<Poll>;
   updatePoll: (pollId: string, details: PollDetails) => Promise<Poll>;
-  deletePoll: (pollId: string) => Promise<void>;
+  deletePoll: (pollId: string, notify?: boolean) => Promise<void>;
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
 }
@@ -215,8 +215,10 @@ export const usePollStore = create<PollStore>((set, get) => ({
     return poll;
   },
 
-  deletePoll: async (pollId) => {
-    const response = await fetch(`/api/polls/${pollId}`, { method: 'DELETE' });
+  deletePoll: async (pollId, notify = false) => {
+    const response = await fetch(`/api/polls/${pollId}${notify ? '?notify=true' : ''}`, {
+      method: 'DELETE',
+    });
 
     if (!response.ok) {
       const errorData = await response.json();

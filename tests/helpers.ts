@@ -28,8 +28,9 @@ export async function call(
 	params: Record<string, string>,
 	body?: unknown,
 	browser = anyone,
+	query = "",
 ): Promise<Response> {
-	const request = new Request("http://app.test/", {
+	const request = new Request(`http://app.test/${query}`, {
 		method: "POST",
 		body: JSON.stringify(body ?? {}),
 	});

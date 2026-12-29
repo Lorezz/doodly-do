@@ -1,7 +1,9 @@
 import cron from "node-cron";
 import { getRedisClient } from "./redis";
 import sendMail from "./email";
-import { escapeHtml, parseEmails, sendChangeNotice } from "./notices";
+import { CANCELLATION_PREFIX, sendCancellation } from "./cancellations";
+import { escapeHtml, sendChangeNotice } from "./notices";
+import { parseEmails } from "./subscribers";
 import type { StoredPoll } from "./visitor";
 // import { config } from "dotenv";
 // config();
@@ -17,8 +19,7 @@ function pollEnd(poll: StoredPoll): number {
 	return Math.max(Date.parse(poll.createdAt), ...dates);
 }
 
-// Finds all polls using SCAN
-async function listPollKeys(): Promise<string[]> {
+async function scanKeys(pattern: string): Promise<string[]> {
 	const redis = getRedisClient();
 	const keys: string[] = [];
 	let cursor = "0";
@@ -27,7 +28,7 @@ async function listPollKeys(): Promise<string[]> {
 		const [newCursor, scanKeys] = await redis.scan(
 			cursor,
 			"MATCH",
-			"poll:*",
+			pattern,
 			"COUNT",
 			100,
 		);
@@ -35,8 +36,12 @@ async function listPollKeys(): Promise<string[]> {
 		keys.push(...scanKeys);
 	} while (cursor !== "0");
 
+	return keys;
+}
+
+async function listPollKeys(): Promise<string[]> {
 	// Filter out the update channel keys
-	return keys.filter(
+	return (await scanKeys("poll:*")).filter(
 		(key) => !key.includes(":updates") && !key.includes(":activity"),
 	);
 }
@@ -152,6 +157,17 @@ export async function sendChangeNotices() {
 	}
 }
 
+// Cancellations are emailed right away: this retries the ones that were refused
+export async function retryCancellations() {
+	try {
+		for (const key of await scanKeys(`${CANCELLATION_PREFIX}*`)) {
+			await sendCancellation(key.slice(CANCELLATION_PREFIX.length));
+		}
+	} catch (error) {
+		console.error("[Scheduler] Error retrying cancellations:", error);
+	}
+}
+
 // Initialize all scheduled tasks
 export function initScheduler() {
 	console.log("[Scheduler] Initializing scheduled tasks...");
@@ -165,6 +181,7 @@ export function initScheduler() {
 	cron.schedule("0 * * * *", () => {
 		sendActivityNotifications();
 		sendChangeNotices();
+		retryCancellations();
 	});
 
 	console.log("[Scheduler] Scheduled tasks initialized:");

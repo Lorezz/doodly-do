@@ -9,11 +9,18 @@ export interface SentEmail {
 	html: string;
 }
 
-export const resend = { sent: [] as SentEmail[], failing: false };
+export const resend = { sent: [] as SentEmail[], failing: false, rateLimited: 0 };
 
 const server = Bun.serve({
 	port: 0,
 	async fetch(request) {
+		if (resend.rateLimited > 0) {
+			resend.rateLimited--;
+			return Response.json(
+				{ name: "rate_limit_exceeded", message: "Too many requests", statusCode: 429 },
+				{ status: 429 },
+			);
+		}
 		if (resend.failing) {
 			return Response.json(
 				{ name: "validation_error", message: "domain not verified", statusCode: 403 },

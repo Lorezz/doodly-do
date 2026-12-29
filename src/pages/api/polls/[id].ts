@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { unauthorized } from '../../../lib/auth';
+import { deletePoll, sendCancellation } from '../../../lib/cancellations';
 import { editWithNotice } from '../../../lib/notices';
 import {
   applyPollDetails,
@@ -11,7 +12,7 @@ import {
   Refused,
 } from '../../../lib/polls';
 import { getRedisClient } from '../../../lib/redis';
-import { canManage, toVisiblePoll } from '../../../lib/visitor';
+import { canManage, toVisiblePoll, type StoredPoll } from '../../../lib/visitor';
 
 export const GET: APIRoute = async ({ params, cookies }) => {
   try {
@@ -70,42 +71,27 @@ export const PATCH: APIRoute = async ({ params, request, cookies }) => {
   }
 };
 
-export const DELETE: APIRoute = async ({ params, cookies }) => {
+// For the poll owner and administrators. With ?notify=true, whoever left an
+// address on a poll that is still active is told by email.
+export const DELETE: APIRoute = async ({ params, request, cookies }) => {
   try {
-    const redis = getRedisClient();
-    const { id } = params;
+    const pollData = await getRedisClient().get(`poll:${params.id}`);
+    if (!pollData) throw new Refused(404, 'Poll not found');
 
-    if (!id) {
-      return new Response(
-        JSON.stringify({ error: 'Poll ID is required' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
+    const poll: StoredPoll = JSON.parse(pollData);
+    if (!(await canManage(cookies, poll))) return unauthorized();
+
+    const notify = new URL(request.url).searchParams.get('notify') === 'true';
+    const notified = await deletePoll(poll, notify);
+    if (notified > 0) {
+      // Not awaited: with many addresses it can take a while
+      sendCancellation(poll.id).catch((error) =>
+        console.error('Error sending cancellation:', error)
       );
     }
 
-    // Check if poll exists
-    const pollData = await redis.get(`poll:${id}`);
-
-    if (!pollData) {
-      return new Response(
-        JSON.stringify({ error: 'Poll not found' }),
-        { status: 404, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    if (!(await canManage(cookies, JSON.parse(pollData)))) return unauthorized();
-
-    // Delete the poll and its activity tracking
-    await redis.del(`poll:${id}`, `poll:${id}:activity`);
-
-    return new Response(
-      JSON.stringify({ message: 'Poll deleted successfully' }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
+    return json({ message: 'Poll deleted successfully', notified });
   } catch (error) {
-    console.error('Error deleting poll:', error);
-    return new Response(
-      JSON.stringify({ error: 'Failed to delete poll' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+    return errorResponse(error, 'Failed to delete poll');
   }
 };
