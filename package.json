@@ -2,22 +2,22 @@
   "name": "",
   "version": "0.0.1",
   "dependencies": {
-    "@astrojs/node": "^9.5.1",
-    "@astrojs/react": "^4.4.2",
-    "@tailwindcss/vite": "^4.1.17",
-    "@types/react": "^19.2.6",
-    "@types/react-dom": "^19.2.3",
-    "astro": "^5.15.9",
-    "daisyui": "^5.5.5",
-    "dotenv": "^17.2.3",
-    "ioredis": "^5.8.2",
-    "js-cookie": "^3.0.5",
-    "node-cron": "^4.2.1",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "resend": "^6.5.2",
-    "tailwindcss": "^4.1.17",
-    "zustand": "^5.0.8"
+    "@astrojs/node": "^11.2.3",
+    "@astrojs/react": "^7.1.11",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "astro": "^7.5.4",
+    "daisyui": "^5.8.3",
+    "dotenv": "^18.0.10",
+    "ioredis": "^6.2.0",
+    "js-cookie": "^3.0.8",
+    "node-cron": "^4.7.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "resend": "^6.51.2",
+    "tailwindcss": "^4.3.5",
+    "zustand": "^5.1.1"
   },
   "scripts": {
     "dev": "astro dev --port 3000",
@@ -28,6 +28,6 @@
   "type": "module",
   "devDependencies": {
     "@types/js-cookie": "^3.0.6",
-    "@types/node-cron": "^3.0.11"
+    "@types/node-cron": "^4.6.0"
   }
 }
