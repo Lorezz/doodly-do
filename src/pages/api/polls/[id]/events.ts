@@ -21,6 +21,7 @@ export const GET: APIRoute = async ({ params }) => {
   let heartbeat: ReturnType<typeof setInterval> | undefined;
 
   const cleanUp = () => {
+    closed = true;
     clearInterval(heartbeat);
     subscriber.disconnect();
   };
@@ -28,7 +29,10 @@ export const GET: APIRoute = async ({ params }) => {
   const stream = new ReadableStream({
     start(controller) {
       const encoder = new TextEncoder();
-      const send = (text: string) => controller.enqueue(encoder.encode(text));
+      // An update can still arrive while the page is being closed
+      const send = (text: string) => {
+        if (!closed) controller.enqueue(encoder.encode(text));
+      };
 
       // Handle incoming messages
       subscriber.on('message', (_channel, message) => {
@@ -59,7 +63,6 @@ export const GET: APIRoute = async ({ params }) => {
     },
     cancel() {
       // Clean up when client disconnects
-      closed = true;
       cleanUp();
     },
   });
