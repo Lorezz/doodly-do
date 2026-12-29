@@ -1,41 +1,52 @@
-import React, { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import { isActive } from "../lib/subscribers";
 import type { Poll } from "../store/pollStore";
+import DeletePollDialog from "./DeletePollDialog";
+
+const LOGIN = "/god-mode-on/login";
+
+// Calls the API, going back to the login page when the session is over
+async function request(url: string, options?: RequestInit) {
+	const response = await fetch(url, options);
+	if (response.status === 401) {
+		window.location.href = LOGIN;
+		throw new Error("Your session has expired");
+	}
+	if (!response.ok) throw new Error(`The server answered ${response.status}`);
+	return response.json();
+}
+
+const plural = (count: number, one: string, many = `${one}s`) =>
+	`${count} ${count === 1 ? one : many}`;
+
+const formatDate = (date: string) =>
+	new Date(date).toLocaleString("en-US", {
+		dateStyle: "medium",
+		timeStyle: "short",
+	});
 
 export default function GodModeView() {
-	const [polls, setPolls] = useState<Poll[]>([]);
+	const [polls, setPolls] = useState<Poll[] | null>(null); // null until loaded
 	const [isLoading, setIsLoading] = useState(true);
-	const [toast, setToast] = useState<{
-		message: string;
-		type: "success" | "error" | "info";
-	} | null>(null);
+	const [status, setStatus] = useState("");
+	const [error, setError] = useState("");
+	const [search, setSearch] = useState("");
+	const [toDelete, setToDelete] = useState<Poll | null>(null);
+	const listHeading = useRef<HTMLHeadingElement>(null);
+	const focusList = useRef(false);
 
-	const showToast = (
-		message: string,
-		type: "success" | "error" | "info" = "info",
-	) => {
-		setToast({ message, type });
-		setTimeout(() => setToast(null), 3000);
-	};
-
-	const fetchPolls = async () => {
+	const fetchPolls = async (done = "") => {
 		setIsLoading(true);
+		setError("");
+		setStatus("Loading polls...");
 		try {
-			const response = await fetch("/api/polls");
-			if (response.status === 401) {
-				window.location.href = "/god-mode-on/login";
-				return;
-			}
-			if (!response.ok) {
-				throw new Error("Failed to fetch polls");
-			}
-			const data = await response.json();
-			console.log("data", data);
-			setPolls(data.polls);
+			const { polls } = await request("/api/polls");
+			setPolls(polls);
+			setStatus(done);
 		} catch (error) {
-			showToast(
-				error instanceof Error ? error.message : "Failed to fetch polls",
-				"error",
-			);
+			console.error("Failed to load the polls:", error);
+			setStatus("");
+			setError("The polls could not be loaded. Check your connection and press Refresh.");
 		} finally {
 			setIsLoading(false);
 		}
@@ -45,179 +56,163 @@ export default function GodModeView() {
 		fetchPolls();
 	}, []);
 
-	const handleDelete = async (pollId: string) => {
-		if (
-			!confirm(
-				"Are you sure you want to delete this poll? This action cannot be undone.",
-			)
-		) {
-			return;
-		}
-
+	const handleDelete = async (poll: Poll, notify: boolean) => {
+		setError("");
 		try {
-			const response = await fetch(`/api/polls/${pollId}`, {
-				method: "DELETE",
-			});
-			if (response.status === 401) {
-				window.location.href = "/god-mode-on/login";
-				return;
-			}
-
-			if (!response.ok) {
-				throw new Error("Failed to delete poll");
-			}
-
-			showToast("Poll deleted successfully", "success");
-			// Refresh the list
-			fetchPolls();
-		} catch (error) {
-			showToast(
-				error instanceof Error ? error.message : "Failed to delete poll",
-				"error",
+			const { notified } = await request(
+				`/api/polls/${poll.id}${notify ? "?notify=true" : ""}`,
+				{ method: "DELETE" },
 			);
+			setPolls((polls) => polls?.filter(({ id }) => id !== poll.id) ?? null);
+			setStatus(
+				`"${poll.title}" was deleted.${notified > 0 ? ` ${plural(notified, "person", "people")} will be told by email.` : ""}`,
+			);
+			focusList.current = true;
+		} catch (error) {
+			console.error("Failed to delete a poll:", error);
+			setStatus("");
+			setError(`"${poll.title}" could not be deleted. Try again.`);
 		}
 	};
 
-	const formatDate = (dateStr: string) => {
-		const date = new Date(dateStr);
-		return date.toLocaleString("en-US", {
-			year: "numeric",
-			month: "short",
-			day: "numeric",
-			hour: "2-digit",
-			minute: "2-digit",
-		});
+	const closeDialog = () => {
+		setToDelete(null);
+		// The button that opened the dialog is gone with its poll
+		if (focusList.current) listHeading.current?.focus();
+		focusList.current = false;
 	};
 
-	if (isLoading) {
-		return (
-			<div className="card w-full max-w-7xl mx-auto bg-base-100 shadow-xl mt-8">
-				<div className="card-body items-center text-center">
-					<span className="loading loading-spinner loading-lg"></span>
-					<p className="mt-4">Loading polls...</p>
-				</div>
-			</div>
-		);
-	}
+	const query = search.trim().toLowerCase();
+	const shown = (polls ?? []).filter(({ title, description }) =>
+		`${title} ${description ?? ""}`.toLowerCase().includes(query),
+	);
+	const activeCount = polls?.filter(isActive).length ?? 0;
+
+	const handleSearch = (value: string) => {
+		setSearch(value);
+		setStatus("");
+	};
 
 	return (
-		<div className="w-full max-w-7xl mx-auto space-y-6 p-6">
-			{/* Toast Notification */}
-			{toast && (
-				<div className="toast toast-top toast-center z-50">
-					<div
-						className={`alert ${toast.type === "success" ? "alert-success" : toast.type === "error" ? "alert-error" : "alert-info"}`}
+		<div className="w-full max-w-5xl mx-auto space-y-6">
+			<div className="flex flex-wrap items-start justify-between gap-4">
+				<div>
+					<h1 className="text-4xl font-bold">God Mode</h1>
+					{polls && (
+						<p className="mt-2 text-base-content/80">
+							{plural(polls.length, "poll")}: {activeCount} active,{" "}
+							{polls.length - activeCount} past
+						</p>
+					)}
+				</div>
+				<div className="flex gap-2">
+					{/* Not disabled while loading, or it would lose the focus */}
+					<button
+						type="button"
+						aria-disabled={isLoading}
+						onClick={() => !isLoading && fetchPolls("The list is up to date.")}
+						className="btn btn-primary"
 					>
-						<span>{toast.message}</span>
-					</div>
+						Refresh
+					</button>
+					<form method="POST" action="/api/auth/logout">
+						<button type="submit" className="btn btn-outline">
+							Log out
+						</button>
+					</form>
+				</div>
+			</div>
+
+			{/* Always in the page, so that screen readers announce what changes in it */}
+			<p role="status" className="min-h-6">
+				{status}
+			</p>
+			{error && (
+				<div role="alert" className="alert alert-error wrap-anywhere">
+					{error}
 				</div>
 			)}
 
-			{/* Header */}
-			<div className="card bg-base-100 shadow-xl">
-				<div className="card-body">
-					<h1 className="card-title text-4xl">God Mode</h1>
-					<p className="text-base-content/70">
-						Manage all polls in the system. Total polls: {polls.length}
-					</p>
-					<div className="flex gap-2">
-						<button
-							type="button"
-							onClick={fetchPolls}
-							className="btn btn-primary btn-sm"
+			{polls && (
+				<section aria-labelledby="polls-title" className="space-y-4">
+					<div className="flex flex-wrap items-end justify-between gap-4">
+						<h2
+							id="polls-title"
+							ref={listHeading}
+							tabIndex={-1}
+							className="text-2xl font-bold"
 						>
-							Refresh
-						</button>
-						<form method="POST" action="/api/auth/logout">
-							<button type="submit" className="btn btn-ghost btn-sm">
-								Log out
-							</button>
-						</form>
+							All polls
+						</h2>
+						{polls.length > 0 && (
+							<label className="block w-full sm:w-80">
+								<span className="font-semibold">Search by title or description</span>
+								<input
+									type="search"
+									value={search}
+									onChange={(e) => handleSearch(e.target.value)}
+									className="input w-full mt-1"
+								/>
+							</label>
+						)}
 					</div>
-				</div>
-			</div>
 
-			{/* Polls Table */}
-			<div className="card bg-base-100 shadow-xl overflow-x-auto">
-				<div className="card-body">
-					<h2 className="card-title text-2xl mb-4">All Polls</h2>
-					{polls.length === 0 ? (
-						<div className="text-center text-base-content/50 italic py-8">
-							No polls found in the system.
-						</div>
-					) : (
-						<div className="overflow-x-auto">
-							<table className="table table-zebra">
-								<thead>
-									<tr>
-										<th>Title</th>
-										<th>Description</th>
-										<th>Created At</th>
-										<th>Participants</th>
-										<th>Date Options</th>
-										<th>Actions</th>
-									</tr>
-								</thead>
-								<tbody>
-									{polls?.map((poll) => (
-										<tr key={poll.id}>
-											<td>
-												<a
-													href={`/poll/${poll.id}`}
-													className="link link-primary font-semibold"
-													target="_blank"
-													rel="noopener noreferrer"
-												>
-													{poll.title}
-												</a>
-											</td>
-											<td className="max-w-xs truncate">
-												{poll.description || (
-													<span className="text-base-content/50 italic">
-														No description
-													</span>
-												)}
-											</td>
-											<td className="whitespace-nowrap">
-												{formatDate(poll.createdAt)}
-											</td>
-											<td className="text-center">
-												<div className="badge badge-primary">
-													{poll.participants?.length || 0}
-												</div>
-											</td>
-											<td className="text-center">
-												<div className="badge badge-secondary">
-													{poll.dateOptions.length}
-												</div>
-											</td>
-											<td>
-												<div className="flex gap-2">
-													<a
-														href={`/poll/${poll.id}`}
-														className="btn btn-info btn-sm"
-														target="_blank"
-														rel="noopener noreferrer"
-													>
-														View
-													</a>
-													<button
-														type="button"
-														onClick={() => handleDelete(poll.id)}
-														className="btn btn-error btn-sm"
-													>
-														Delete
-													</button>
-												</div>
-											</td>
-										</tr>
-									))}
-								</tbody>
-							</table>
-						</div>
+					<p role="status" className={query ? "" : "sr-only"}>
+						{query && `${plural(shown.length, "poll")} found`}
+					</p>
+					{polls.length === 0 && <p>There are no polls yet.</p>}
+
+					{shown.length > 0 && (
+						<ul className="rounded-box bg-base-100 divide-y divide-base-300">
+							{shown.map((poll) => (
+								<li
+									key={poll.id}
+									data-poll={poll.id}
+									className="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-6"
+								>
+									<div className="min-w-0 basis-60 grow">
+										<h3 className="text-lg font-semibold wrap-anywhere">
+											<a
+												href={`/poll/${poll.id}`}
+												className="link link-primary"
+											>
+												{poll.title}
+											</a>
+										</h3>
+										{poll.description && (
+											<p className="line-clamp-2 wrap-anywhere">
+												{poll.description}
+											</p>
+										)}
+										<p className="mt-1 text-sm text-base-content/80">
+											{isActive(poll) ? "Active" : "Past"} ·{" "}
+											{plural(poll.dateOptions.length, "date")} ·{" "}
+											{plural(poll.participants.length, "answer")} · Created{" "}
+											{formatDate(poll.createdAt)}
+										</p>
+									</div>
+									<button
+										type="button"
+										aria-label={`Delete ${poll.title}`}
+										onClick={() => setToDelete(poll)}
+										className="btn btn-outline btn-error"
+									>
+										Delete
+									</button>
+								</li>
+							))}
+						</ul>
 					)}
-				</div>
-			</div>
+				</section>
+			)}
+
+			{toDelete && (
+				<DeletePollDialog
+					poll={toDelete}
+					onDelete={(notify) => handleDelete(toDelete, notify)}
+					onClose={closeDialog}
+				/>
+			)}
 		</div>
 	);
 }

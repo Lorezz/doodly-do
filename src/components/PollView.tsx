@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { peopleAvailable } from '../lib/attendance';
-import { isActive } from '../lib/subscribers';
 import { usePollStore, type Participant, type Poll } from '../store/pollStore';
+import DeletePollDialog from './DeletePollDialog';
 import PollForm from './PollForm';
 
 interface PollViewProps {
@@ -25,9 +25,7 @@ export default function PollView({ pollId }: PollViewProps) {
   const [email, setEmail] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isEditingPoll, setIsEditingPoll] = useState(false);
-  const deleteDialog = useRef<HTMLDialogElement>(null);
-  const cancelDelete = useRef<HTMLButtonElement>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [updateNotification, setUpdateNotification] = useState<string | null>(null);
@@ -185,17 +183,11 @@ export default function PollView({ pollId }: PollViewProps) {
     nameField?.focus({ preventScroll: true });
   };
 
-  // Who would hear about a deletion: nobody once the last date has passed
-  const subscriberCount = poll?.canManage && isActive(poll) ? (poll.subscriberCount ?? 0) : 0;
-
   const handleDeletePoll = async (notify: boolean) => {
-    setIsDeleting(true);
     try {
       await deletePoll(pollId, notify);
       window.location.href = '/';
     } catch (error) {
-      setIsDeleting(false);
-      deleteDialog.current?.close();
       showToast(error instanceof Error ? error.message : 'Failed to delete poll', 'error');
     }
   };
@@ -644,10 +636,7 @@ export default function PollView({ pollId }: PollViewProps) {
             </button>
             <button
               type="button"
-              onClick={() => {
-                deleteDialog.current?.showModal();
-                cancelDelete.current?.focus(); // So that Enter does not delete by accident
-              }}
+              onClick={() => setIsDeleteOpen(true)}
               className="btn btn-outline btn-error"
             >
               Delete Poll
@@ -656,35 +645,13 @@ export default function PollView({ pollId }: PollViewProps) {
         )}
       </div>
 
-      {/* Delete confirmation */}
-      <dialog ref={deleteDialog} className="modal" aria-labelledby="delete-title">
-        <div className="modal-box">
-          <h3 id="delete-title" className="text-lg font-bold">Delete this poll?</h3>
-          <p className="py-4">
-            The poll and all its entries will be deleted. This cannot be undone.
-            {subscriberCount > 0 &&
-              ` ${subscriberCount === 1 ? '1 person' : `${subscriberCount} people`} asked for updates by email: do you want to tell them it was cancelled?`}
-          </p>
-          <div className="flex flex-col gap-2">
-            {subscriberCount > 0 && (
-              <button type="button" disabled={isDeleting} onClick={() => handleDeletePoll(true)} className="btn btn-error">
-                Delete and Notify
-              </button>
-            )}
-            <button
-              type="button"
-              disabled={isDeleting}
-              onClick={() => handleDeletePoll(false)}
-              className={`btn btn-error ${subscriberCount > 0 ? 'btn-outline' : ''}`}
-            >
-              {subscriberCount > 0 ? 'Delete Without Notifying' : 'Delete'}
-            </button>
-            <button ref={cancelDelete} type="button" disabled={isDeleting} onClick={() => deleteDialog.current?.close()} className="btn btn-ghost">
-              Cancel
-            </button>
-          </div>
-        </div>
-      </dialog>
+      {isDeleteOpen && (
+        <DeletePollDialog
+          poll={poll}
+          onDelete={handleDeletePoll}
+          onClose={() => setIsDeleteOpen(false)}
+        />
+      )}
     </div>
   );
 }
