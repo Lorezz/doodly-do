@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { reload, setNotificationEmails } from '../../../lib/addresses';
 import { unauthorized } from '../../../lib/auth';
 import { deletePoll, sendCancellation } from '../../../lib/cancellations';
 import { editWithNotice } from '../../../lib/notices';
@@ -12,7 +13,7 @@ import {
   Refused,
 } from '../../../lib/polls';
 import { getRedisClient } from '../../../lib/redis';
-import { canManage, toVisiblePoll, type StoredPoll } from '../../../lib/visitor';
+import { canManage, identifyVisitor, toVisiblePoll, type StoredPoll } from '../../../lib/visitor';
 
 export const GET: APIRoute = async ({ params, cookies }) => {
   try {
@@ -65,7 +66,12 @@ export const PATCH: APIRoute = async ({ params, request, cookies }) => {
 
     await publishUpdate(poll.id, 'poll_updated');
 
-    return json(await toVisiblePoll(cookies, poll));
+    const emails = await setNotificationEmails(
+      poll,
+      details.notificationEmails,
+      identifyVisitor(cookies)
+    );
+    return json({ poll: await toVisiblePoll(cookies, await reload(poll.id)), emails });
   } catch (error) {
     return errorResponse(error, 'Failed to update poll');
   }

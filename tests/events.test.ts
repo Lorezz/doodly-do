@@ -36,7 +36,7 @@ test("every listener hears about added and removed participants", async () => {
 	const streams = [await listen(id), await listen(id)];
 	for (const stream of streams) await stream.nextEvent();
 
-	const participant = await addParticipant(id, "Anna");
+	const participant = await addParticipant(id, "Anna", undefined, "");
 	for (const stream of streams) {
 		expect(await stream.nextEvent()).toMatchObject({ type: "participant_added", participantName: "Anna" });
 	}

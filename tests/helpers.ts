@@ -1,12 +1,17 @@
 import type { APIRoute, AstroCookies } from "astro";
+import { confirmEmail } from "../src/lib/confirmations";
 import { getRedisClient } from "../src/lib/redis";
 import { POST as createPollRoute } from "../src/pages/api/polls";
 import { POST as addRoute } from "../src/pages/api/polls/[id]/participants";
 import { DELETE as deleteRoute } from "../src/pages/api/polls/[id]/participants/[participantId]";
 import type { StoredPoll } from "../src/lib/visitor";
 import type { Participant } from "../src/store/pollStore";
+import { resend } from "./setup";
 
 const createdPolls: string[] = [];
+
+// Remembers a poll to delete at the end of the test
+export const track = (id: string) => void createdPolls.push(id);
 
 // The cookies of one browser, with the part of Astro's cookie API the app uses
 export class Browser {
@@ -38,10 +43,12 @@ export async function call(
 	return (await route({ params, request, cookies } as never)) as Response;
 }
 
+// Addresses given here are confirmed right away, through their link
 export async function createPoll(
 	notificationEmails?: string,
 	browser?: Browser,
 ): Promise<string> {
+	await forgetLimits();
 	const response = await call(createPollRoute, {}, {
 		title: "Test poll",
 		dateOptions: [{ id: "d1", date: "2030-01-01" }],
@@ -49,7 +56,34 @@ export async function createPoll(
 	}, browser);
 	const { id } = await response.json();
 	createdPolls.push(id);
+	await openConfirmationLinks();
 	return id;
+}
+
+// Forgets limits, links and preferences about addresses
+export async function forgetAddresses() {
+	const redis = getRedisClient();
+	for (const pattern of ["email:*", "confirm:*"]) {
+		const keys = await redis.keys(pattern);
+		if (keys.length > 0) await redis.del(...keys);
+	}
+}
+
+// Opens every confirmation link sent so far
+export async function openConfirmationLinks() {
+	for (const { html } of resend.confirmations.splice(0)) {
+		await confirmEmail(/confirm-email\?token=([\w-]+)/.exec(html)?.[1] ?? "");
+	}
+}
+
+export async function forgetLoginLimits() {
+	const keys = await getRedisClient().keys("admin:login-cooldown:*");
+	if (keys.length > 0) await getRedisClient().del(...keys);
+}
+
+async function forgetLimits() {
+	const keys = await getRedisClient().keys("email:limit:*");
+	if (keys.length > 0) await getRedisClient().del(...keys);
 }
 
 // Stores a poll directly, to choose its creation date. Days are relative to today.
@@ -69,6 +103,7 @@ export async function storePoll(
 		})),
 		participants: [],
 		createdAt: day(-createdDaysAgo),
+		ownerHash: "nobody",
 	};
 	await getRedisClient().set(`poll:${id}`, JSON.stringify(poll));
 	await getRedisClient().set(`poll:${id}:activity`, "1");
@@ -80,14 +115,17 @@ export async function addParticipant(
 	pollId: string,
 	name: string,
 	browser?: Browser,
-	email = `${name}@example.test`,
+	email = `${name.replace(/\W/g, "")}@example.test`,
 ): Promise<Participant> {
+	await forgetLimits();
 	const response = await call(addRoute, { id: pollId }, {
 		name,
 		email,
 		availability: { d1: true },
 	}, browser);
-	return (await response.json()).participant;
+	const { participant } = await response.json();
+	await openConfirmationLinks();
+	return participant;
 }
 
 export const deleteParticipant = (
@@ -97,6 +135,8 @@ export const deleteParticipant = (
 ) => call(deleteRoute, { id: pollId, participantId }, undefined, browser);
 
 export async function removeTestPolls() {
+	await forgetAddresses();
+	resend.confirmations = [];
 	for (const id of createdPolls.splice(0)) {
 		await getRedisClient().del(`poll:${id}`, `poll:${id}:activity`);
 	}

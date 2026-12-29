@@ -1,5 +1,7 @@
 import type { APIRoute } from "astro";
+import { reload, setNotificationEmails } from "../../lib/addresses";
 import { isAdmin, unauthorized } from "../../lib/auth";
+import { errorResponse, readNotificationEmails } from "../../lib/polls";
 import { getRedisClient } from "../../lib/redis";
 import {
 	identifyVisitor,
@@ -77,6 +79,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 			);
 		}
 
+		const emails = readNotificationEmails(notificationEmails);
+		const visitor = identifyVisitor(cookies);
 		const pollId = crypto.randomUUID();
 		const poll: StoredPoll = {
 			id: pollId,
@@ -85,23 +89,19 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 			dateOptions,
 			participants: [],
 			createdAt: new Date().toISOString(),
-			notificationEmails: notificationEmails || undefined,
-			ownerHash: identifyVisitor(cookies),
+			ownerHash: visitor,
 		};
 
 		// Save poll to Redis with key pattern: poll:{id}
 		await redis.set(`poll:${pollId}`, JSON.stringify(poll));
 
-		const visiblePoll = await toVisiblePoll(cookies, poll);
-		return new Response(JSON.stringify({ id: pollId, poll: visiblePoll }), {
+		const results = await setNotificationEmails(poll, emails, visitor);
+		const visiblePoll = await toVisiblePoll(cookies, await reload(pollId));
+		return new Response(JSON.stringify({ id: pollId, poll: visiblePoll, emails: results }), {
 			status: 201,
 			headers: { "Content-Type": "application/json" },
 		});
 	} catch (error) {
-		console.error("Error creating poll:", error);
-		return new Response(JSON.stringify({ error: "Failed to create poll" }), {
-			status: 500,
-			headers: { "Content-Type": "application/json" },
-		});
+		return errorResponse(error, "Failed to create poll");
 	}
 };

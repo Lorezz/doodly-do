@@ -15,8 +15,7 @@ test("a new participant triggers an email to every notification address", async 
 	await addParticipant(id, "Anna");
 	await sendActivityNotifications();
 
-	expect(resend.sent).toHaveLength(1);
-	expect(resend.sent[0].to).toEqual(["a@example.test", "b@example.test"]);
+	expect(resend.sent.map((mail) => mail.to)).toEqual([["a@example.test"], ["b@example.test"]]);
 	expect(resend.sent[0].from).toBe("Test <test@example.test>");
 	expect(resend.sent[0].subject).toContain("Test poll");
 	expect(resend.sent[0].html).toContain(`http://app.test/poll/${id}`);

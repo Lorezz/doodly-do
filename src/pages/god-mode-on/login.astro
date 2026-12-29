@@ -1,6 +1,6 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import { isAdmin, LOGIN_COOLDOWN, requestMagicLink } from '../../lib/auth';
+import { clientIp, isAdmin, requestMagicLink } from '../../lib/auth';
 
 export const prerender = false;
 
@@ -8,13 +8,22 @@ if (await isAdmin(Astro.cookies)) {
   return Astro.redirect('/god-mode-on');
 }
 
-let result: 'accepted' | 'error' | null = null;
+let result: 'accepted' | 'blocked' | 'error' | null = null;
+let wait = 0;
 
 if (Astro.request.method === 'POST') {
   try {
     const form = await Astro.request.formData().catch(() => null);
-    requestMagicLink(String(form?.get('email') ?? ''));
-    result = 'accepted';
+    const request = await requestMagicLink(
+      String(form?.get('email') ?? ''),
+      clientIp(Astro.request, Astro.clientAddress),
+    );
+    result = request.accepted ? 'accepted' : 'blocked';
+    wait = request.wait;
+    if (!request.accepted) {
+      Astro.response.status = 429;
+      Astro.response.headers.set('Retry-After', String(wait));
+    }
   } catch (error) {
     console.error('[Auth] Login request failed:', error);
     Astro.response.status = 500;
@@ -35,12 +44,17 @@ if (Astro.request.method === 'POST') {
           A login link is on its way. It expires in 15 minutes.
         </div>
       )}
+      {result === 'blocked' && (
+        <div role="alert" class="alert alert-warning">
+          Too many requests. Wait a few seconds and try again.
+        </div>
+      )}
       {result === 'error' && (
         <div role="alert" class="alert alert-error">
           Something went wrong. Check the server logs.
         </div>
       )}
-      <form method="POST" class="mt-4 space-y-4" data-wait={result === 'accepted' ? LOGIN_COOLDOWN : 0}>
+      <form method="POST" class="mt-4 space-y-4" data-wait={wait}>
         <label class="block space-y-2">
           <span class="font-semibold">Email</span>
           <input
@@ -58,7 +72,7 @@ if (Astro.request.method === 'POST') {
 </Layout>
 
 <script>
-  // Keeps the button disabled for a while after each submission
+  // Mirrors the server-side block: the button stays disabled until it ends
   const form = document.querySelector<HTMLFormElement>('form[data-wait]');
   const button = form?.querySelector('button');
   const wait = Number(form?.dataset.wait);

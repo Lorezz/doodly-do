@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { reload, setEntryEmail } from '../../../../../lib/addresses';
 import { skipNotice } from '../../../../../lib/notices';
 import {
   answersFor,
@@ -10,7 +11,13 @@ import {
   Refused,
 } from '../../../../../lib/polls';
 import { trackPollActivity } from '../../../../../lib/scheduler';
-import { canManage, isMine, toVisiblePoll, type StoredPoll } from '../../../../../lib/visitor';
+import {
+  canManage,
+  identifyVisitor,
+  isMine,
+  toVisiblePoll,
+  type StoredPoll,
+} from '../../../../../lib/visitor';
 
 function findEntry(poll: StoredPoll, participantId?: string) {
   const participant = poll.participants.find((p) => p.id === participantId);
@@ -21,7 +28,7 @@ function findEntry(poll: StoredPoll, participantId?: string) {
 // Only for who added the entry: nobody else can answer in their place
 export const PATCH: APIRoute = async ({ params, request, cookies }) => {
   try {
-    const entry = readEntry(await request.json());
+    const { email, ...entry } = readEntry(await request.json());
 
     const poll = await changePoll(params.id, (poll) => {
       const participant = findEntry(poll, params.participantId);
@@ -37,7 +44,9 @@ export const PATCH: APIRoute = async ({ params, request, cookies }) => {
     await publishUpdate(poll.id, 'participant_updated', entry.name);
     await trackPollActivity(poll.id);
 
-    return json({ poll: await toVisiblePoll(cookies, poll) });
+    const visitor = identifyVisitor(cookies);
+    const emails = await setEntryEmail(poll, String(params.participantId), email, visitor);
+    return json({ poll: await toVisiblePoll(cookies, await reload(poll.id)), emails });
   } catch (error) {
     return errorResponse(error, 'Failed to update participant');
   }

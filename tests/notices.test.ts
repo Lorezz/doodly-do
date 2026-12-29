@@ -22,7 +22,6 @@ test("participants with an email hear about a change, each in their own message"
 	await addParticipant(id, "anna");
 	await addParticipant(id, "marco");
 	await addParticipant(id, "noemail", undefined, "");
-	await addParticipant(id, "typo", undefined, "not-an-address");
 	await edit(id, { dateOptions: [{ id: "d1", date: "2030-01-02", time: "20:00" }] });
 	await sendChangeNotices();
 

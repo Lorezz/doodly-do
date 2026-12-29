@@ -6,7 +6,7 @@ import { getRedisClient } from "./redis";
 
 const SESSION_COOKIE = "admin_session";
 const LOGIN_TTL = 15 * 60; // 15 minutes
-export const LOGIN_COOLDOWN = 15; // seconds between links to the same address
+const LOGIN_COOLDOWN = 15; // seconds between requests, for one client and one address
 const SESSION_TTL = 7 * 24 * 60 * 60; // 7 days
 
 const COOLDOWN_KEY = "admin:login-cooldown";
@@ -42,10 +42,20 @@ const isAdminEmail = (email: string | null) =>
 
 // Emails a single-use login link, only if the address is an administrator's.
 // The caller is never told whether it was, so admin addresses cannot be guessed.
-export function requestMagicLink(input: string) {
+// `wait` is the number of seconds before this client can ask again.
+export async function requestMagicLink(
+	input: string,
+	ip: string,
+): Promise<{ accepted: boolean; wait: number }> {
 	requireSecret("ADMIN_EMAIL");
 	// Built from PUBLIC_URL, never from the request's Host header
 	const link = new URL("/god-mode-on/verify", requireSecret("PUBLIC_URL"));
+
+	const redis = getRedisClient();
+	const ipKey = `${COOLDOWN_KEY}:ip:${ip}`;
+	if (!(await redis.set(ipKey, "1", "EX", LOGIN_COOLDOWN, "NX"))) {
+		return { accepted: false, wait: Math.max(1, await redis.ttl(ipKey)) };
+	}
 
 	const email = normalize(input);
 	if (isAdminEmail(email)) {
@@ -54,12 +64,24 @@ export function requestMagicLink(input: string) {
 			console.error("[Auth] Could not send the login link:", error),
 		);
 	}
+
+	return { accepted: true, wait: LOGIN_COOLDOWN };
+}
+
+// Behind a reverse proxy every connection comes from the proxy, which passes the
+// real address in a header. CLIENT_IP_HEADER names it. It must only be set when
+// the proxy always writes that header, or clients could choose their address.
+export function clientIp(request: Request, connectionAddress: string): string {
+	const header = getSecret("CLIENT_IP_HEADER");
+	const value = header && request.headers.get(header);
+	// In a list the last address is the one our proxy added
+	return (value && value.split(",").at(-1)?.trim()) || connectionAddress;
 }
 
 async function sendLink(email: string, link: URL) {
 	const redis = getRedisClient();
 	// Repeated submissions cannot flood an inbox
-	const emailKey = `${COOLDOWN_KEY}:${email}`;
+	const emailKey = `${COOLDOWN_KEY}:email:${email}`;
 	if (!(await redis.set(emailKey, "1", "EX", LOGIN_COOLDOWN, "NX"))) return;
 
 	const token = newToken();

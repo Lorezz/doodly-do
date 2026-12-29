@@ -1,6 +1,7 @@
 import type { AstroCookies } from "astro";
 import type { Participant, Poll } from "../store/pollStore";
 import type { PendingNotice } from "./notices";
+import { subscribersOf, type PendingEmail } from "./subscribers";
 import { cookieOptions, hash, isAdmin, newToken } from "./auth";
 
 // Recognizes the browser that created a poll or an entry, without accounts.
@@ -8,19 +9,24 @@ import { cookieOptions, hash, isAdmin, newToken } from "./auth";
 const VISITOR_COOKIE = "dodlydo-visitor";
 const VISITOR_TTL = 365 * 24 * 60 * 60; // 1 year
 
-// Entries added before the visitor cookie existed hold this cookie's value
-const LEGACY_GUEST_COOKIE = "dodlydo-guest";
-
 export interface StoredParticipant
-	extends Omit<Participant, "isMine"> {
-	guestHash?: string;
-	guestId?: string; // Legacy entries only
+	extends Omit<Participant, "isMine" | "emailPending"> {
+	guestHash: string;
+	pendingEmail?: PendingEmail;
 }
 
-export interface StoredPoll extends Omit<Poll, "participants" | "canManage"> {
+export interface StoredPoll
+	extends Omit<
+		Poll,
+		| "participants"
+		| "canManage"
+		| "pendingNotificationCount"
+		| "subscriberCount"
+	> {
 	participants: StoredParticipant[];
-	ownerHash?: string; // Missing in polls created before owners existed
+	ownerHash: string;
 	pendingNotice?: PendingNotice;
+	pendingNotifications?: PendingEmail[];
 }
 
 // Returns the visitor's hash, giving them a cookie if they have none
@@ -46,13 +52,12 @@ export function isMine(
 	cookies: AstroCookies,
 	participant: StoredParticipant,
 ): boolean {
-	if (participant.guestHash) {
-		const secret = cookies.get(VISITOR_COOKIE)?.value;
-		return !!secret && participant.guestHash === hash(secret);
-	}
-	const guestId = cookies.get(LEGACY_GUEST_COOKIE)?.value;
-	return !!guestId && participant.guestId === guestId;
+	const secret = cookies.get(VISITOR_COOKIE)?.value;
+	return !!secret && participant.guestHash === hash(secret);
 }
+
+const isWaiting = (pending?: PendingEmail) =>
+	!!pending && pending.expires > Date.now();
 
 // What this visitor may see of a poll. Fields are listed one by one, so a new
 // stored field stays private until it is added here. Emails are only for those
@@ -69,6 +74,10 @@ export async function toVisiblePoll(
 		dateOptions: poll.dateOptions,
 		createdAt: poll.createdAt,
 		notificationEmails: manager ? poll.notificationEmails : undefined,
+		pendingNotificationCount: manager
+			? poll.pendingNotifications?.filter(isWaiting).length
+			: undefined,
+		subscriberCount: manager ? subscribersOf(poll).length : undefined,
 		canManage: manager,
 		participants: poll.participants.map((participant) => {
 			const mine = isMine(cookies, participant);
@@ -79,6 +88,7 @@ export async function toVisiblePoll(
 				numPersons: participant.numPersons,
 				note: participant.note,
 				email: manager || mine ? participant.email : undefined,
+				emailPending: mine ? isWaiting(participant.pendingEmail) : undefined,
 				isMine: mine,
 			};
 		}),

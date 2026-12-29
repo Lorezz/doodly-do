@@ -7,9 +7,16 @@ export interface SentEmail {
 	to: string[];
 	subject: string;
 	html: string;
+	headers?: Record<string, string>;
 }
 
-export const resend = { sent: [] as SentEmail[], failing: false, rateLimited: 0 };
+// Confirmation links are kept apart, so tests can count the other emails
+export const resend = {
+	confirmations: [] as SentEmail[],
+	sent: [] as SentEmail[],
+	failing: false,
+	rateLimited: 0,
+};
 
 const server = Bun.serve({
 	port: 0,
@@ -27,7 +34,9 @@ const server = Bun.serve({
 				{ status: 403 },
 			);
 		}
-		resend.sent.push((await request.json()) as SentEmail);
+		const email = (await request.json()) as SentEmail;
+		const confirmation = email.subject === "Confirm your email";
+		(confirmation ? resend.confirmations : resend.sent).push(email);
 		return Response.json({ id: "test-email" });
 	},
 });

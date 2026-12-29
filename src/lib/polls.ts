@@ -1,5 +1,6 @@
 import type { DateOption } from "../store/pollStore";
 import { getRedisClient } from "./redis";
+import { forgetExpiredLinks, parseEmails } from "./subscribers";
 import type { StoredPoll } from "./visitor";
 
 export const json = (body: unknown, status = 200) =>
@@ -32,7 +33,7 @@ if redis.call("GET", KEYS[1]) == ARGV[1] then
   return 1
 end
 return 0`;
-const MAX_ATTEMPTS = 50;
+const MAX_ATTEMPTS = 100;
 
 // Reads a poll, changes it and saves it. If somebody else saved it meanwhile,
 // starts again from their version, so simultaneous changes are never lost.
@@ -49,6 +50,7 @@ export async function changePoll(
 
 		const poll: StoredPoll = JSON.parse(before);
 		await change(poll);
+		forgetExpiredLinks(poll);
 		const after = JSON.stringify(poll);
 		if (await redis.eval(REPLACE_IF_UNCHANGED, 1, key, before, after)) {
 			return poll;
@@ -64,7 +66,8 @@ export async function publishUpdate(
 		| "participant_added"
 		| "participant_updated"
 		| "participant_deleted"
-		| "poll_updated",
+		| "poll_updated"
+		| "email_confirmed",
 	participantName?: string,
 ) {
 	await getRedisClient().publish(
@@ -80,6 +83,23 @@ export async function publishUpdate(
 const text = (value: unknown) =>
 	(typeof value === "string" && value.trim()) || undefined;
 
+const MAX_NOTIFICATION_EMAILS = 5;
+
+export function readNotificationEmails(value: unknown): string | undefined {
+	const entered = (text(value) ?? "").split(";").filter((e) => e.trim());
+	const emails = parseEmails(text(value));
+	if (emails.length < entered.length) {
+		throw new Refused(400, "Some notification emails are not valid");
+	}
+	if (emails.length > MAX_NOTIFICATION_EMAILS) {
+		throw new Refused(
+			400,
+			`At most ${MAX_NOTIFICATION_EMAILS} notification emails are allowed`,
+		);
+	}
+	return emails.join("; ") || undefined;
+}
+
 export interface EntryInput {
 	name: string;
 	availability: Record<string, boolean>;
@@ -93,12 +113,16 @@ export function readEntry(body: Record<string, unknown>): EntryInput {
 	if (!name || !body.availability || typeof body.availability !== "object") {
 		throw new Refused(400, "Name and availability are required");
 	}
+	const email = text(body.email);
+	if (email && parseEmails(email)[0] !== email) {
+		throw new Refused(400, "Enter one valid email address");
+	}
 	return {
 		name,
 		availability: body.availability as Record<string, boolean>,
 		numPersons: Math.max(1, Math.floor(Number(body.numPersons)) || 1),
 		note: text(body.note),
-		email: text(body.email),
+		email,
 	};
 }
 
@@ -124,7 +148,7 @@ export function readPollDetails(body: Record<string, unknown>) {
 	return {
 		title,
 		description: text(body.description) ?? "",
-		notificationEmails: text(body.notificationEmails),
+		notificationEmails: readNotificationEmails(body.notificationEmails),
 		dateOptions: options.map((option) => {
 			const date = text(option?.date);
 			if (!date || Number.isNaN(Date.parse(date))) {
@@ -150,7 +174,6 @@ export function applyPollDetails(
 
 	poll.title = details.title;
 	poll.description = details.description;
-	poll.notificationEmails = details.notificationEmails;
 	poll.dateOptions = details.dateOptions.map((option) => {
 		const current = unclaimed.get(option.id ?? "");
 		if (

@@ -4,6 +4,7 @@ import PollForm from './PollForm';
 
 export default function PollCreator() {
   const [createdPollId, setCreatedPollId] = useState<string | null>(null);
+  const [emailNote, setEmailNote] = useState('');
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
 
   const createPoll = usePollStore((state) => state.createPoll);
@@ -44,6 +45,8 @@ export default function PollCreator() {
             </svg>
             <span>Poll Created Successfully!</span>
           </div>
+
+          {emailNote && <div role="status" className="alert alert-info mt-2">{emailNote}</div>}
 
           <h2 className="card-title text-2xl mt-4">Share this URL with participants:</h2>
 
@@ -94,7 +97,20 @@ export default function PollCreator() {
 
         <PollForm
           submitLabel="Create Poll"
-          onSubmit={async (details) => setCreatedPollId(await createPoll(details))}
+          onSubmit={async (details) => {
+            const { poll, emails } = await createPoll(details);
+            setEmailNote(
+              [
+                emails.sent.length > 0 &&
+                  `Open the link we sent to ${emails.sent.join(', ')} to get activity emails.`,
+                emails.refused.length > 0 &&
+                  `We cannot write to ${emails.refused.join(', ')} now: edit the poll later to try again.`,
+              ]
+                .filter(Boolean)
+                .join(' ')
+            );
+            setCreatedPollId(poll.id);
+          }}
         />
       </div>
     </div>

@@ -1,6 +1,5 @@
-import { getSecret } from "astro:env/server";
 import type { DateOption } from "../store/pollStore";
-import { deliverMail } from "./email";
+import { publicUrl, writeTo } from "./mailing";
 import { changePoll } from "./polls";
 import { parseEmails } from "./subscribers";
 import type { StoredParticipant, StoredPoll } from "./visitor";
@@ -33,9 +32,7 @@ export function editWithNotice(poll: StoredPoll, edit: () => void) {
 
 	poll.pendingNotice = {
 		before: poll.pendingNotice?.before ?? before,
-		participantIds: poll.participants
-			.filter((participant) => parseEmails(participant.email).length > 0)
-			.map((participant) => participant.id),
+		participantIds: poll.participants.map((participant) => participant.id),
 		failures: 0,
 	};
 }
@@ -93,8 +90,7 @@ export function describeChanges(before: PollDetails, after: PollDetails) {
 }
 
 function noticeHtml(poll: StoredPoll, changes: string[], unanswered: boolean) {
-	const base = getSecret("PUBLIC_URL") || "http://localhost:4321";
-	const url = escapeHtml(new URL(`/poll/${poll.id}`, base).href);
+	const url = escapeHtml(publicUrl(`/poll/${poll.id}`).href);
 	return `
     <p>The poll "<strong>${escapeHtml(poll.title)}</strong>" has changed since you answered:</p>
     <ul>${changes.map((change) => `<li>${escapeHtml(change)}</li>`).join("")}</ul>
@@ -121,20 +117,19 @@ export async function sendChangeNotice(id: string) {
 	const recipients = new Map<string, StoredParticipant[]>();
 	for (const participant of poll.participants) {
 		if (!notice.participantIds.includes(participant.id)) continue;
-		for (const email of parseEmails(participant.email)) {
-			const address = email.toLowerCase();
+		for (const address of parseEmails(participant.email)) {
 			recipients.set(address, [...(recipients.get(address) ?? []), participant]);
 		}
 	}
 
-	const subject = `The poll has changed: ${poll.title}`.replace(/\s+/g, " ");
+	const subject = `The poll has changed: ${poll.title}`;
 	const failed = new Set<string>();
 	for (const [email, participants] of recipients) {
 		const unanswered = participants.some((participant) =>
 			poll.dateOptions.some((o) => !Object.hasOwn(participant.availability, o.id)),
 		);
 		try {
-			await deliverMail([email], subject, noticeHtml(poll, changes, unanswered));
+			await writeTo(email, subject, noticeHtml(poll, changes, unanswered));
 		} catch (error) {
 			console.error(`[Scheduler] Change notice for poll ${id} failed:`, error);
 			for (const participant of participants) failed.add(participant.id);

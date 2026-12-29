@@ -1,4 +1,4 @@
-import { deliverMail } from "./email";
+import { writeTo } from "./mailing";
 import { describeOption, escapeHtml } from "./notices";
 import { getRedisClient } from "./redis";
 import { isActive, subscribersOf } from "./subscribers";
@@ -54,17 +54,17 @@ export async function sendCancellation(id: string) {
 	if (!data) return;
 
 	const cancellation: Cancellation = JSON.parse(data);
-	const subject = `Poll cancelled: ${cancellation.title}`.replace(/\s+/g, " ");
+	const subject = `Poll cancelled: ${cancellation.title}`;
 	const html = `
     <p>The poll "<strong>${escapeHtml(cancellation.title)}</strong>" was cancelled and is no longer available.</p>
     <p>These were the proposed dates:</p>
     <ul>${cancellation.dates.map((date) => `<li>${escapeHtml(date)}</li>`).join("")}</ul>
-    <p><small>You get this email because this address was left on the poll. It has now been deleted.</small></p>`;
+    <p><small>You get this email because this address was left on the poll, which has now been deleted.</small></p>`;
 
 	const failed: string[] = [];
 	for (const email of cancellation.recipients) {
 		try {
-			await deliverMail([email], subject, html);
+			await writeTo(email, subject, html);
 		} catch (error) {
 			console.error(`[Cancellation] Email for poll ${id} failed:`, error);
 			failed.push(email);

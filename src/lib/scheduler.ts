@@ -1,13 +1,14 @@
 import cron from "node-cron";
 import { getRedisClient } from "./redis";
-import sendMail from "./email";
 import { CANCELLATION_PREFIX, sendCancellation } from "./cancellations";
+import { publicUrl, writeTo } from "./mailing";
 import { escapeHtml, sendChangeNotice } from "./notices";
 import { parseEmails } from "./subscribers";
 import type { StoredPoll } from "./visitor";
 // import { config } from "dotenv";
 // config();
 
+const RETRY_PREFIX = "retry:";
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 // A poll is over after its last proposed date, or after its creation if that is
@@ -104,30 +105,43 @@ export async function sendActivityNotifications() {
 			const activityKey = `${key}:activity`;
 			const lastActivity = await redis.getdel(activityKey);
 
-			if (lastActivity) {
-				// Send notification email
-				const pollUrl = `${process.env.PUBLIC_URL || "http://localhost:4321"}/poll/${poll.id}`;
+			if (!lastActivity) continue;
 
+			// After a failure the key lists who is still to be told
+			const recipients = lastActivity.startsWith(RETRY_PREFIX)
+				? emails.filter((email) =>
+						lastActivity.slice(RETRY_PREFIX.length).split(";").includes(email),
+					)
+				: emails;
+			const pollUrl = publicUrl(`/poll/${poll.id}`).href;
+			const failed: string[] = [];
+
+			for (const email of recipients) {
 				try {
-					await sendMail(
-						emails,
+					await writeTo(
+						email,
 						`Activity detected on poll: ${poll.title}`,
-						`<p>There has been new activity on your poll "<strong>${escapeHtml(poll.title)}</strong>".</p>
+						`<strong>New activity on your poll 🚀</strong>
+             <p>There has been new activity on your poll "<strong>${escapeHtml(poll.title)}</strong>".</p>
              <p>You can check the new status at: <a href="${pollUrl}">${pollUrl}</a></p>
              <p>Current participants: ${poll.participants.length}</p>`,
 					);
-
-					console.log(
-						`[Scheduler] Sent activity notification for poll: ${poll.title}`,
-					);
 				} catch (error) {
-					// Put it back, so the next run tries again
-					await redis.set(activityKey, lastActivity, "NX");
+					failed.push(email);
 					console.error(
 						`[Scheduler] Error sending notification for poll ${poll.id}:`,
 						error,
 					);
 				}
+			}
+
+			if (failed.length > 0) {
+				// Put it back, so the next run tries again
+				await redis.set(activityKey, RETRY_PREFIX + failed.join(";"), "NX");
+			} else {
+				console.log(
+					`[Scheduler] Sent activity notification for poll: ${poll.title}`,
+				);
 			}
 		}
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { isActive, subscribersOf } from '../lib/subscribers';
+import { isActive } from '../lib/subscribers';
 import { usePollStore, type Participant, type Poll } from '../store/pollStore';
 import PollForm from './PollForm';
 
@@ -34,7 +34,7 @@ export default function PollView({ pollId }: PollViewProps) {
 
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
     setToast({ message, type });
-    setTimeout(() => setToast(null), 3000);
+    setTimeout(() => setToast(null), 5000);
   };
 
   useEffect(() => {
@@ -91,7 +91,9 @@ export default function PollView({ pollId }: PollViewProps) {
 
           // Auto-hide notification after 3 seconds
           setTimeout(() => setUpdateNotification(null), 3000);
+        }
 
+        if (messages[data.type] || data.type === 'email_confirmed') {
           // Refresh poll data with forceRefresh to bypass cache
           const updatedPoll = await getPoll(pollId, true);
           if (updatedPoll) {
@@ -143,17 +145,21 @@ export default function PollView({ pollId }: PollViewProps) {
         email: email.trim() || undefined,
       };
 
-      if (editingId) {
-        await updateParticipant(pollId, editingId, entry);
-      } else {
-        await addParticipant(pollId, entry);
-      }
+      const emails = editingId
+        ? await updateParticipant(pollId, editingId, entry)
+        : await addParticipant(pollId, entry);
 
       // Refresh poll data with forceRefresh
       setPoll(await getPoll(pollId, true));
       fillForm();
 
-      showToast(editingId ? 'Your answer has been updated!' : 'Your availability has been recorded!', 'success');
+      if (emails.refused.length > 0) {
+        showToast('Your answer is saved, but we cannot write to this email now. Try again later.', 'error');
+      } else if (emails.sent.length > 0) {
+        showToast('Your answer is saved! Open the link we sent you to add your email.', 'success');
+      } else {
+        showToast(editingId ? 'Your answer has been updated!' : 'Your availability has been recorded!', 'success');
+      }
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Failed to save your answer', 'error');
     } finally {
@@ -179,7 +185,7 @@ export default function PollView({ pollId }: PollViewProps) {
   };
 
   // Who would hear about a deletion: nobody once the last date has passed
-  const subscriberCount = poll?.canManage && isActive(poll) ? subscribersOf(poll).length : 0;
+  const subscriberCount = poll?.canManage && isActive(poll) ? (poll.subscriberCount ?? 0) : 0;
 
   const handleDeletePoll = async (notify: boolean) => {
     setIsDeleting(true);
@@ -291,9 +297,14 @@ export default function PollView({ pollId }: PollViewProps) {
                 initial={poll}
                 submitLabel="Save Changes"
                 onSubmit={async (details) => {
-                  setPoll(await updatePoll(pollId, details));
+                  const { poll, emails } = await updatePoll(pollId, details);
+                  setPoll(poll);
                   setIsEditingPoll(false);
-                  showToast('Poll updated', 'success');
+                  if (emails.refused.length > 0) {
+                    showToast(`Poll updated, but we cannot write to ${emails.refused.join(', ')} now. Try again later.`, 'error');
+                  } else {
+                    showToast('Poll updated', 'success');
+                  }
                 }}
                 onCancel={() => setIsEditingPoll(false)}
               />
@@ -303,6 +314,12 @@ export default function PollView({ pollId }: PollViewProps) {
               <h2 className="card-title text-3xl">{poll.title}</h2>
               {poll.description && (
                 <p className="text-base-content/70">{poll.description}</p>
+              )}
+              {!!poll.pendingNotificationCount && (
+                <p className="text-sm text-base-content/70">
+                  Notification emails waiting to be confirmed: {poll.pendingNotificationCount}. Each one is
+                  added when its link is opened, within 24 hours.
+                </p>
               )}
             </>
           )}
@@ -356,7 +373,14 @@ export default function PollView({ pollId }: PollViewProps) {
                             <div className="text-xs text-base-content/70 italic">{participant.note}</div>
                           )}
                           {participant.email && (
-                            <div className="text-xs text-base-content/70">{participant.email}</div>
+                            <div className="text-xs text-base-content/70">
+                              {participant.email}
+                            </div>
+                          )}
+                          {participant.emailPending && (
+                            <div className="text-xs text-base-content/70">
+                              Email added when you open the link we sent you
+                            </div>
                           )}
                         </div>
                       </td>
@@ -447,15 +471,15 @@ export default function PollView({ pollId }: PollViewProps) {
                   <span className="label-text font-semibold">Email (optional)</span>
                 </label>
                 <input
-                  type="text"
+                  type="email"
                   id="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="email1@example.com;email2@example.com"
+                  placeholder="you@example.com"
                   className="input input-bordered w-full"
                 />
                 <div className="label">
-                  <span className="label-text-alt">We only write to you if the poll changes or is cancelled</span>
+                  <span className="label-text-alt">We send you a link to confirm it, then only write if the poll changes or is cancelled</span>
                 </div>
               </div>
             </div>
@@ -566,7 +590,7 @@ export default function PollView({ pollId }: PollViewProps) {
           <p className="py-4">
             The poll and all its entries will be deleted. This cannot be undone.
             {subscriberCount > 0 &&
-              ` ${subscriberCount === 1 ? '1 person' : `${subscriberCount} people`} left an email address: do you want to tell them it was cancelled?`}
+              ` ${subscriberCount === 1 ? '1 person' : `${subscriberCount} people`} asked for updates by email: do you want to tell them it was cancelled?`}
           </p>
           <div className="flex flex-col gap-2">
             {subscriberCount > 0 && (

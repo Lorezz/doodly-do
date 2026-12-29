@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { reload, setEntryEmail } from '../../../../lib/addresses';
 import {
   answersFor,
   changePoll,
@@ -12,7 +13,7 @@ import { identifyVisitor, toVisiblePoll } from '../../../../lib/visitor';
 
 export const POST: APIRoute = async ({ params, request, cookies }) => {
   try {
-    const entry = readEntry(await request.json());
+    const { email, ...entry } = readEntry(await request.json());
     const participantId = crypto.randomUUID();
     const guestHash = identifyVisitor(cookies);
 
@@ -28,9 +29,10 @@ export const POST: APIRoute = async ({ params, request, cookies }) => {
     await publishUpdate(poll.id, 'participant_added', entry.name);
     await trackPollActivity(poll.id);
 
-    const visiblePoll = await toVisiblePoll(cookies, poll);
+    const emails = await setEntryEmail(poll, participantId, email, guestHash);
+    const visiblePoll = await toVisiblePoll(cookies, await reload(poll.id));
     const participant = visiblePoll.participants.find((p) => p.id === participantId);
-    return json({ participant, poll: visiblePoll }, 201);
+    return json({ participant, poll: visiblePoll, emails }, 201);
   } catch (error) {
     return errorResponse(error, 'Failed to add participant');
   }

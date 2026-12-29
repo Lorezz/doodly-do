@@ -14,6 +14,7 @@ export interface Participant {
   numPersons?: number; // Number of people (defaults to 1)
   note?: string; // Small note from participant
   email?: string; // Only visible to who entered it and to who manages the poll
+  emailPending?: boolean; // Waiting for the link to be opened, only visible to the author
   isMine: boolean; // Added from this browser
 }
 
@@ -25,22 +26,34 @@ export interface Poll {
   participants: Participant[];
   createdAt: string;
   notificationEmails?: string; // Semicolon-separated, only visible to who manages the poll
+  pendingNotificationCount?: number; // Links still to be opened, same visibility
+  subscriberCount?: number; // Confirmed addresses on the poll, same visibility
   canManage: boolean; // This visitor is the owner or an administrator
 }
 
 export type PollDetails = Pick<Poll, 'title' | 'description' | 'notificationEmails' | 'dateOptions'>;
-export type Entry = Omit<Participant, 'id' | 'isMine'>;
+export type Entry = Omit<Participant, 'id' | 'isMine' | 'emailPending'>;
+
+// What happened to the addresses entered: added, waiting for the link, or not usable now
+export interface EmailResults {
+  added: string[];
+  sent: string[];
+  refused: string[];
+}
 
 interface PollStore {
   polls: Record<string, Poll>;
   loading: boolean;
   error: string | null;
-  createPoll: (poll: PollDetails) => Promise<string>;
+  createPoll: (poll: PollDetails) => Promise<{ poll: Poll; emails: EmailResults }>;
   getPoll: (id: string, forceRefresh?: boolean) => Promise<Poll | null>;
-  addParticipant: (pollId: string, participant: Entry) => Promise<void>;
+  addParticipant: (pollId: string, participant: Entry) => Promise<EmailResults>;
   deleteParticipant: (pollId: string, participantId: string) => Promise<void>;
-  updateParticipant: (pollId: string, participantId: string, entry: Entry) => Promise<Poll>;
-  updatePoll: (pollId: string, details: PollDetails) => Promise<Poll>;
+  updateParticipant: (pollId: string, participantId: string, entry: Entry) => Promise<EmailResults>;
+  updatePoll: (
+    pollId: string,
+    details: PollDetails
+  ) => Promise<{ poll: Poll; emails: EmailResults }>;
   deletePoll: (pollId: string, notify?: boolean) => Promise<void>;
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
@@ -82,7 +95,7 @@ export const usePollStore = create<PollStore>((set, get) => ({
         throw new Error(errorData.error || 'Failed to create poll');
       }
 
-      const { id, poll } = await response.json();
+      const { id, poll, emails } = await response.json();
 
       set((state) => ({
         polls: {
@@ -92,7 +105,7 @@ export const usePollStore = create<PollStore>((set, get) => ({
         loading: false,
       }));
 
-      return id;
+      return { poll, emails };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to create poll';
       set({ error: errorMessage, loading: false });
@@ -158,7 +171,7 @@ export const usePollStore = create<PollStore>((set, get) => ({
         throw new Error(errorData.error || 'Failed to add participant');
       }
 
-      const { poll } = await response.json();
+      const { emails, poll } = await response.json();
 
       set((state) => ({
         polls: {
@@ -167,6 +180,8 @@ export const usePollStore = create<PollStore>((set, get) => ({
         },
         loading: false,
       }));
+
+      return emails;
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to add participant';
       set({ error: errorMessage, loading: false });
@@ -204,15 +219,15 @@ export const usePollStore = create<PollStore>((set, get) => ({
   },
 
   updateParticipant: async (pollId, participantId, entry) => {
-    const { poll } = await patch(`/api/polls/${pollId}/participants/${participantId}`, entry);
+    const { poll, emails } = await patch(`/api/polls/${pollId}/participants/${participantId}`, entry);
     set((state) => ({ polls: { ...state.polls, [pollId]: poll } }));
-    return poll;
+    return emails;
   },
 
   updatePoll: async (pollId, details) => {
-    const poll = await patch(`/api/polls/${pollId}`, details);
+    const { poll, emails } = await patch(`/api/polls/${pollId}`, details);
     set((state) => ({ polls: { ...state.polls, [pollId]: poll } }));
-    return poll;
+    return { poll, emails };
   },
 
   deletePoll: async (pollId, notify = false) => {

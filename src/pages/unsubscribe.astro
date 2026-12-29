@@ -1,0 +1,49 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { block, isBlocked, readUnsubscribeToken, unblock } from '../lib/mailing';
+
+export const prerender = false;
+
+const email = await readUnsubscribeToken(Astro.url.searchParams.get('token') ?? '');
+
+// Mail apps unsubscribe with a POST of their own, so that is what any POST does
+// unless the button to undo it was used
+if (email && Astro.request.method === 'POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  if (form?.get('action') === 'resume') await unblock(email);
+  else await block(email);
+}
+const blocked = email ? await isBlocked(email) : false;
+
+if (!email) Astro.response.status = 400;
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'same-origin');
+---
+
+<Layout>
+  <main class="card w-full max-w-md mx-auto bg-base-100 shadow-xl mt-8">
+    <div class="card-body">
+      <h1 class="card-title text-2xl">Email preferences</h1>
+      {!email ? (
+        <div role="alert" class="alert alert-error">This link is not valid.</div>
+      ) : blocked ? (
+        <>
+          <div role="status" class="alert alert-success">
+            We will not write to {email} again, about any poll.
+          </div>
+          <form method="POST" class="card-actions mt-4">
+            <input type="hidden" name="action" value="resume" />
+            <button type="submit" class="btn btn-ghost">Changed your mind? Allow emails</button>
+          </form>
+        </>
+      ) : (
+        <>
+          <p>Stop every email from Doodly-Do to <strong>{email}</strong>, about any poll?</p>
+          <form method="POST" class="card-actions mt-4">
+            <button type="submit" class="btn btn-primary">Stop all emails</button>
+          </form>
+        </>
+      )}
+    </div>
+  </main>
+</Layout>

@@ -26,7 +26,8 @@ async function waitFor(condition: () => boolean | Promise<boolean>) {
 test("everyone who left an address is told, once and separately", async () => {
 	const id = await createPoll("follower@example.test", owner);
 	await addParticipant(id, "anna");
-	await addParticipant(id, "marco", undefined, "marco@example.test; ANNA@example.test");
+	await addParticipant(id, "marco");
+	await addParticipant(id, "anna again", undefined, "ANNA@example.test");
 	await addParticipant(id, "noemail", undefined, "");
 	const response = await remove(id);
 
